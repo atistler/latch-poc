@@ -1,0 +1,45 @@
+{
+  "targets": {
+    "win-server-acceptance": {
+      "target_type": "windows",
+      "username": "latch_access",
+      "transports": {
+        "ssh": {
+          "host": "100.64.10.121",
+          "port": 22002,
+          "host_public_key": "REPLACE_WITH_VERIFIED_WINDOWS_OPENSSH_HOST_PUBLIC_KEY"
+        },
+        "rdp": {
+          "host": "100.64.10.121",
+          "port": 23389,
+          "verify_tls": true,
+          "nla": true
+        }
+      },
+      "network": {
+        "server_id": "90f1ca6e-d4d1-4ab2-9d50-9f1e9285bf41",
+        "project_id": "ad730adb-6b78-482e-b492-c7b4813b12c9",
+        "port_id": "6ef1091a-2234-4225-a001-42972337e869",
+        "floating_ip_id": "6a9cae47-bd9d-483c-a52e-a186453a457a",
+        "internal_ip": "192.0.2.121",
+        "security_group_id": "bafde2c1-dba3-4b73-a505-1c250afc4de8"
+      }
+    }
+  },
+  "permissions": {
+    "role:Racker": {
+      "win-server-acceptance": [
+        "ssh",
+        "rdp"
+      ]
+    }
+  },
+  "acceptance": {
+    "status": "unverified_requires_reachable_windows_server",
+    "image_source": "https://www.microsoft.com/en-us/evalcenter/download-windows-server-2025",
+    "required_os": "Windows Server x64, standalone or member server; domain controllers unsupported",
+    "bootstrap": "scripts/windows/bootstrap.ps1",
+    "rdp_trust": "Install the issuing CA in the gateway system root store; the example FIP endpoint requires an IP SAN of 100.64.10.121 (there is no TLS-name override)",
+    "notes": "Template only; placeholder UUIDs are not deployed resources. Replace target coordinates and verified SSH pins. SSH uses temporary standard actor-named accounts with CA-only login; the legacy username field never selects a new actor login. Management SSH principal latch is restricted to the protected local account helper. RDP uses per-grant local accounts. Run the opt-in real Windows Server acceptance harness."
+  }
+}

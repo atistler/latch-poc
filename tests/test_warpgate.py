@@ -48,26 +48,34 @@ class FakeApi:
 
 
 class WarpgateBootstrap(unittest.TestCase):
-    def test_reconciliation_preserves_user_key_and_scopes_signer(self):
-        with tempfile.TemporaryDirectory() as directory:
-            state = Path(directory)
-            (state / 'gateway_ed25519.pub').write_text('ssh-ed25519 ZmFrZQ== laptop')
-            api = FakeApi()
-            args = dict(role_id='dedicated-role', secret_id='dedicated-secret',
-                        host='100.64.10.120', port=22001,
-                        host_public_key='ssh-ed25519 dGFyZ2V0')
-            first = warpgate.bootstrap(api, state, **args)
-            second = warpgate.bootstrap(api, state, **args)
-            self.assertEqual(first, second)
-            for path in ['/users', '/targets', '/secret-backends', '/ssh/known-hosts']:
-                self.assertEqual(len(api.objects[path]), 1)
-            backend = api.objects['/secret-backends'][0]
-            self.assertEqual(backend['allowed_paths'], ['ssh-client-signer/sign/latch-warpgate'])
-            self.assertEqual(backend['auth']['method'], 'AppRole')
-            target = api.objects['/targets'][0]['options']
-            self.assertEqual(target['auth']['kind'], 'Certificate')
-            self.assertEqual(target['username'], 'ubuntu')
-            self.assertNotIn('password', target['auth'])
+    def test_isolated_linux_signer_also_allows_restricted_management_role(self):
+        api = FakeApi()
+        warpgate.bootstrap(api, Path('/unused'), role_id='dedicated-role',
+                           secret_id='dedicated-secret', host='vm',
+                           host_public_key='ssh-ed25519 dGFyZ2V0', isolated=True)
+        backend = api.objects['/secret-backends'][0]
+        self.assertEqual(backend['allowed_paths'], ['ssh-client-signer/sign/latch-warpgate',
+                                                   'ssh-client-signer/sign/latch-bootstrap'])
+        self.assertEqual(api.objects['/users'], [])
+        self.assertEqual(api.objects['/targets'], [])
+
+    def test_legacy_bootstrap_refuses_before_creating_direct_native_account_access(self):
+        api = FakeApi()
+        with self.assertRaisesRegex(RuntimeError, 'Lima.*temporary'):
+            warpgate.bootstrap(api, Path('/unused'), role_id='r', secret_id='s',
+                               host='vm', host_public_key='ssh-ed25519 dGFyZ2V0')
+        self.assertEqual(api.calls, [])
+
+    def test_managed_bootstrap_is_idempotent_and_does_not_create_shared_access(self):
+        api = FakeApi()
+        args = dict(role_id='r', secret_id='s', host='vm',
+                    host_public_key='ssh-ed25519 dGFyZ2V0', isolated=True)
+        self.assertEqual(warpgate.bootstrap(api, Path('/unused'), **args), {})
+        self.assertEqual(warpgate.bootstrap(api, Path('/unused'), **args), {})
+        self.assertEqual(len(api.objects['/secret-backends']), 1)
+        self.assertEqual(len(api.objects['/ssh/known-hosts']), 1)
+        self.assertEqual(api.objects['/users'], [])
+        self.assertEqual(api.objects['/targets'], [])
 
     def test_changed_target_key_is_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -78,7 +86,7 @@ class WarpgateBootstrap(unittest.TestCase):
                 'key_type': 'ssh-ed25519', 'key_base64': 'b2xk'}]
             with self.assertRaisesRegex(RuntimeError, 'host key changed'):
                 warpgate.bootstrap(api, state, role_id='r', secret_id='s', host='vm',
-                                   host_public_key='ssh-ed25519 bmV3')
+                                   host_public_key='ssh-ed25519 bmV3', isolated=True)
             self.assertFalse(any(m == 'POST' and p == '/ssh/known-hosts' for m, p, _ in api.calls))
 
     def test_prepare_is_idempotent_and_private(self):
@@ -93,7 +101,7 @@ class WarpgateBootstrap(unittest.TestCase):
             self.assertEqual((state / 'warpgate/admin-password').stat().st_mode & 0o777, 0o600)
 
     def test_ssh_paths_with_spaces_are_parseable(self):
-        command = warpgate.ssh_command('/tmp/Latch POC', {'LAB_WORKER_PORT': '19202'})
+        command = warpgate.ssh_command('/tmp/Latch POC', {'LAB_GATEWAY_SSH_PORT': '19202'})
         parsed = subprocess.run(['ssh', '-G', *command[1:]], capture_output=True, text=True)
         self.assertEqual(parsed.returncode, 0, parsed.stderr)
         self.assertIn('userknownhostsfile /tmp/Latch POC/warpgate_known_hosts', parsed.stdout)

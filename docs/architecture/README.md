@@ -1,80 +1,203 @@
-# Architecture diagrams
+# Shared architecture
 
-The [infrastructure overview](infrastructure.md) explains the core deployed
-services, routing, certificate flow and vendor-data behavior.
+Latch coordinates privileged access from an actor to an operating system or
+network-device target. The intended access model uses **temporary actor-named
+accounts across Linux, Windows and network devices**, scoped to authorized grants.
+**Zero standing permissions is a primary goal:** actors should retain no access
+after their grants end. Transport is a separate choice: Linux and network devices
+use SSH; Windows supports SSH and native RDP.
 
-| View | Diagram | Renderer function |
-| --- | --- | --- |
-| 01 · Local deployment: Mac, Lima, containers and nested VM | [architecture.svg](architecture.svg) | `deployment()` |
-| 02 · Logical networks: server grants, SSH, certificate and vendor-data paths | [network-architecture.svg](network-architecture.svg) | `networks()` |
-| 03 · Optional device access: LDAP leases and TACACS+ | [device-access.svg](device-access.svg) | `devices()` |
+Current implementation details differ from that uniform account model. Linux
+and Windows SSH create actor-name-derived temporary accounts. Windows RDP creates
+a temporary account named from its grant UUID.
+Network devices use dynamically generated leased LDAP logins. These differences
+remain implementation gaps against the intended actor-named model. Persistent
+restricted management/service identities, cleanup availability and administrator
+persistence also limit any claim of complete zero standing permissions.
 
-All three diagrams have one editable source:
-[render_diagrams.py](render_diagrams.py). They describe the implemented access flows;
-physical-server support and external identity/change-management integrations are
-not depicted as deployed services.
+The Linux and Windows adapters support OpenStack-managed paths or explicit
+`direct` reachability to a VM or physical OS. Direct networking does not provision
+infrastructure, firewall rules or routes: the operator supplies reachability. Windows provisioning supports Nova VMs and
+Nova-backed Ironic nodes through config-drive user data. Real Windows acceptance
+remains outstanding; [validation status](../validation/status.md) distinguishes
+component checks from full target acceptance.
 
-Read the deployment view for runtime boundaries and the logical view for
-service placement. Both show the separate server grant API coordinating gateway
-admission and Neutron forwarding; it is outside the recorded SSH data path.
-The logical view separates the routable floating-IP endpoint on the provider
-edge from Neutron routing inside OpenStack networking / tenant infrastructure.
-Routing is labeled L3 agent or OVN; the deployment view shows the current POC's
-L3-agent implementation. These are logical boundaries, not agent process placement.
-The optional device view adds freeRouter, tac_plus-ng,
-OpenLDAP, LDAP OpenBao and the device API; it uses temporary passwords rather
-than the VM path's SSH certificates. See the
-[network-device guide](../guides/network-device-lab.md#logical-architecture)
-for policy and [current validation status](../validation/status.md#network-device-access) for tested coverage.
+## Components and trust boundaries
 
-The device view shows separate gateway and device management networks. Warpgate
-uses management IP `10.1.3.10` to reach freeRouter at `10.1.4.20:22`; freeRouter
-reaches TACACS+ at `10.1.3.21:49`. The lab device-router joins service management
-at `10.1.3.253` and device management at `10.1.4.1`, without NAT. It permits only
-these SSH/TACACS+ flows and replies. See the [validation status](../validation/status.md#network-device-access)
-for acceptance coverage.
-
-## Network names
-
-| Logical network | Purpose |
+| Component | Responsibility |
 | --- | --- |
-| Client network | User's source network; context, not provisioned by Latch. |
-| Gateway ingress | Client SSH connectivity to Warpgate; lab `10.1.1.0/24`. |
-| Service management | Latch APIs, gateway management, OpenBao, OpenLDAP and TACACS+; lab `10.1.3.0/24`. |
-| OpenStack external/provider | Private reachability to floating-IP endpoints; lab `100.64.10.0/24`. |
-| Tenant | OpenStack servers' private interfaces; lab `192.168.20.0/24`. |
-| Device management | Device SSH management IPs reachable by routing from Warpgate; lab `10.1.4.0/24`, freeRouter `.20`. |
+| Client | Authenticate the actor, request/inspect/revoke grants and connect through the gateway. The current client is `latch`; `latch-lab` separately operates the local test environment. |
+| Grant APIs/workers | Validate Identity and inventory policy, persist intent before side effects and retry incomplete cleanup. |
+| Trusted inventory | Select target type, allowed transports/roles, endpoints and independent host-key pins/TLS trust. |
+| Linux adapter | Manage actor-name-derived temporary account leases with per-grant standard/admin privileges and final-account cleanup. |
+| Windows adapter | Manage standard actor-named SSH account leases and temporary RDP account leases, including NLA/TLS, target logoff and deletion. |
+| Device adapter | Coordinate leased LDAP credentials, TACACS+ command roles and SSH admission. |
+| Gateway | Authenticate client and target independently, verify target identity, enforce admission and carry sessions; Warpgate provides this function. |
+| Credential services | Protect SSH signing keys or issue directory leases. OpenBao has separate actor and bootstrap SSH signing roles. |
+| Identity provider | Establish immutable actor ID and name. Current protected APIs require internal Rackspace Identity and the exact `Racker` role. |
+| Target OS/device | Enforce login and privileges. Linux verifies live certificate leases; Windows uses CA-only SSH or temporary RDP accounts; devices use TACACS+/LDAP. |
+| Vendor-data API | Render Linux cloud-config or marked Windows PowerShell selected by trusted image IDs. It holds no signing key, target password or grant database. |
 
-AAA services use service management. Transit describes connectivity, not another
-network category. OpenStack host management and Lima transport appear only in
-the deployment view as implementation details.
+Current APIs use separate SQLite databases with one coordinating process per
+service/database. Shared files do not provide distributed grant coordination.
+Availability, scaling, key custody and independent audit retention remain
+[production design work](../production/README.md).
 
-The network-name cleanup preserves listener bindings and Compose identifiers;
-the device-subnet change adds routing and restricted forwarding separately. In particular, the lab still publishes
-Warpgate's administration UI through its existing loopback/ingress binding;
-the naming change does not move that listener onto service management.
+## Target adapters and independent strategies
 
-The architecture infographics use numbered horizontal bands to separate access
-requests, trust or credentials, and runtime connectivity. Orange dashed arrows
-show control requests, purple dotted arrows show trust, credentials or AAA, and
-blue solid arrows show SSH session traffic. Direct labels accompany the colors.
-The logical network view leaves out Lima and Docker wiring; the deployment view
-explains those lab boundaries. Dynamic service addresses are not invented.
+`target_access.py` registers the platform adapters over their existing durable
+coordinators. Target type selects platform behavior, not the transport or network provider.
+The registered adapters are `linux`, `windows` and `network_device`; they retain
+their durable grant stores and cleanup snapshots. A request selects a trusted
+target and supported transport, rather than supplying arbitrary strategy code.
 
-Regenerate all SVGs from the repository root using Python 3 (standard library
-only):
+| Layer | Implementations and responsibility |
+| --- | --- |
+| Target adapter | Linux account leases, Windows SSH/RDP account leases, or device directory/command-role coordination. |
+| Transport | SSH for all three target types; native RDP for Windows. Carries the session independently of account naming. |
+| Target authentication | `CertificateSSH` for Linux/Windows; `TacacsSSH` presents leased credentials over SSH to a TACACS+-backed device; `TemporaryPasswordRDP` supplies the temporary target credential with verified TLS/NLA. |
+| Account management | `LocalAccountManagement` invokes the platform's restricted helper; `LDAPAccountManagement` issues/revokes directory leases. Creating an account and authenticating a connection are separate operations. |
+| Network access | `DirectNetwork` accepts a validated, operator-preconfigured endpoint without probing reachability or mutating the network; `NeutronDnat` coordinates owned OpenStack security rules and forwarding through `OpenStackNetwork`. NSX is future work, with no selectable implementation. |
 
-```sh
-python3 docs/architecture/render_diagrams.py
+`authentication.py`, `account_strategies.py`, `network_access.py` and
+`management_ssh.py` contain these shared behaviors. `NetworkPath` records the
+validated endpoint, strategy and any infrastructure coordinates; unknown or
+inconsistent strategies reject before resource changes. Existing cleanup
+snapshots retain their inferred legacy strategy when no explicit value exists.
+
+```mermaid
+flowchart TD
+    Grant["Actor + target + transport + grant policy"] --> Registry["Registered target adapter"]
+    Registry --> Linux["linux"]
+    Registry --> Windows["windows"]
+    Registry --> Device["network_device"]
+    Linux --> Local["Local account leases / restricted SSH helper"]
+    Windows --> Local
+    Device --> LDAP["LDAP account leases"]
+    Linux --> Cert["SSH + CA authentication"]
+    Windows --> Cert
+    Windows --> RDP["Native RDP + temporary password + TLS/NLA"]
+    Device --> TACACS["SSH + TACACS+-backed credential"]
+    Registry --> Network["Trusted network strategy"]
+    Network --> Direct["direct: preconfigured reachability"]
+    Network --> Neutron["neutron_dnat: Nova/Neutron validation + owned paths"]
 ```
 
-The renderer validates each SVG as XML before writing it. The 1800 × 1290 SVGs
-remain sharp when zoomed and load no external images or fonts. Review edits at
-full size. For a PNG preview, install librsvg and run:
+## Shared OS access lifecycle
 
-```sh
-rsvg-convert -w 1800 docs/architecture/network-architecture.svg -o /tmp/latch-network.png
+Linux and Windows both use **CA-only SSH**, independently pinned target host
+keys, restricted certificate-authenticated management helpers, and grant-scoped
+gateway admission/cleanup. An actor's key enters the gateway; the gateway's
+short-lived CA certificate authenticates its separate connection to the OS.
+The SSH signing key stays in OpenBao. Password and keyboard-interactive SSH
+login are disabled on managed OS targets.
+
+For OpenStack targets, both OS adapters validate trusted Nova/Neutron identity and
+coordinate gateway-only security rules and port forwarding using `neutron_dnat`.
+Linux retains its flat trusted coordinates for compatibility; Windows uses a
+trusted `network` object. Both can explicitly select `direct`; Windows without
+`network` defaults to direct, while Linux defaults to its historical Neutron path. A Windows RDP grant also needs the shared SSH path for
+restricted account management. The RDP path closes after its final RDP grant;
+the shared SSH path closes after account cleanup and the final dependent grant.
+Platform-specific account lifecycle and transport differences are shown below.
+
+## Provisioning and grant lifecycle
+
+```mermaid
+flowchart TD
+    Nova["Nova DynamicJSON: trusted image context"] --> Vendor["Vendor-data API: public configuration"]
+    Vendor --> LinuxBoot["Linux cloud-init: latch helper + SSH CA policy"]
+    Profiles["Trusted Windows profiles"] --> Vendor
+    Profiles --> Render["Same shared Windows renderer: render-user-data.py"]
+    Render --> Drive["Nova VM or Ironic node: config-drive user_data"]
+    Drive --> WinBoot["Stock Cloudbase-Init: self-contained SSH/RDP bootstrap"]
+    TLS["Trusted RDP certificate: preinstalled or optional protected PFX delivery"] --> Render
+    Actor["Actor: human, application or automation"] --> API["Grant API: Identity + inventory policy"]
+    API --> Intent["Persist grant intent and expiry"]
+    Intent --> Linux["Linux: network path + restricted latch management SSH"]
+    LinuxBoot -.-> Linux
+    Linux --> Account["Temporary actor account: standard or admin"]
+    Intent --> Windows["Windows: shared network path; restricted helper leases SSH/RDP accounts"]
+    WinBoot -.-> Windows
+    Intent --> Device["Device: leased directory account + command role"]
+    Account --> Gateway["Per-grant gateway admission"]
+    Windows --> Gateway
+    Device --> Gateway
+    Gateway --> End["Revoke / expiry: close admission and sessions"]
+    End --> Release["Linux final lease: delete login, retain protected files and UID reservation"]
+    End --> Other["Windows: release lease, close sessions and delete final account; device: revoke directory lease"]
 ```
 
-Commit the renderer and regenerated SVGs together. The former Graphviz sources
-have been replaced by this renderer so there is one source of truth.
+Provisioning prepares a target before it becomes eligible. It does not grant an
+actor access. Linux vendor data installs a restricted `latch` management identity
+and root-owned helper; the first grant creates an actor-name-derived login.
+Overlapping same-role grants share that account. Native `root`, `admin`, `ubuntu`
+and the management identity are unavailable as actor logins. Standard means a
+normal writable shell without sudo; admin means full sudo. Final cleanup removes
+the login and kills its processes, retaining protected files and stable identity
+reservations. An administrator can establish persistence beyond that boundary.
+
+Windows launches render self-contained PowerShell with the shared renderer CLI
+and pass it as Nova config-drive `user_data`. Stock `ConfigDriveService` and
+elevated `UserDataPlugin` execute it directly, including on Nova-backed Ironic
+nodes without HTTP metadata. Stock Windows does not consume the API's Windows
+`vendor_data2.json` envelope. No custom image plugin is required. Bootstrap
+installs public SSH CA trust, the restricted `latch` management identity/helper,
+a managed SSH actor group and a minute SYSTEM sweep for expired managed
+accounts. SSH actor accounts are created on demand; their internally generated
+passwords are discarded, and Latch uses certificate authentication. The helper
+removes Administrator and Remote Desktop Users memberships from SSH actors; it
+does not install an explicit deny-RDP logon right. Review local and domain policy
+for any additional logon entitlements.
+
+Each RDP grant uses restricted certificate-authenticated management SSH to create
+its own `lat_<16 UUIDhex>` local account and random temporary target password.
+Gateway admission credentials are separate. Cleanup logs off that account's
+Windows sessions and deletes it, with API retries and the target sweep as an
+outage backstop. Other grants keep their own accounts. Windows local-account RDP
+requires a password and independently trusted TLS identity; an SSH CA alone
+cannot authenticate RDP. The renderer can optionally deliver a trusted RDP PFX
+and public CA via config-drive user data. That launch artifact contains TLS
+private material and needs secret handling; no SSH CA private key or RDP account
+password is included. Domain controllers are unsupported because this workflow
+requires local accounts. See the [vendor-data contract](../guides/vendor-data.md).
+
+## Control and session paths
+
+```mermaid
+flowchart LR
+    Client["Client"] -->|"Identity token + grant request"| API["Grant API"]
+    API -->|"Policy, leases and admission"| Services["Inventory / credential services / gateway management"]
+    Client ==>|"SSH or native RDP"| Gateway["Warpgate"]
+    Gateway ==>|"SSH: independently pinned host key"| SSH["Linux / Windows / network device"]
+    Gateway ==>|"RDP: verified TLS + NLA"| RDP["Windows local account"]
+```
+
+The API carries control requests; session traffic passes through the gateway.
+Actor identity, gateway login and target account are distinct. The caller cannot
+choose a different owner, endpoint, pin or target password in a grant request.
+RDP gateway credentials are grant-specific and available only through a separate
+owner-only, no-store operation. Any temporary upstream RDP password stays private.
+Native RDP and HTTP browser desktop access have separate listeners; browser
+desktop routes are blocked at the HTTP front end.
+
+Cleanup closes gateway admission/sessions before releasing target resources.
+Shared network/account resources remain while another effective grant needs
+them. Failure leaves `cleanup_pending`; certificate expiry alone cannot terminate
+an established session. Workers retry after recovery, so an outage can delay
+active termination. Existing grants retain cleanup snapshots across target
+cutover. New legacy direct-account grants are refused.
+
+The gateway handles decrypted traffic and target credentials and is a trusted
+component. Local session recordings do not establish a production audit retention
+or recovery design. The vendor-data listener, Nova metadata service, trusted
+inventory and guest image pipeline are separate provisioning trust boundaries.
+
+## Detailed documentation
+
+- [Definitions](../definitions/README.md) and [access workflows](../guides/access-workflows.md).
+- [Linux](../guides/server-access.md), [Windows](../guides/windows-access.md) and [network-device](../guides/device-access.md) access.
+- [Vendor data](../guides/vendor-data.md): Nova envelope, Linux/Windows image prerequisites, secrets, first boot and verification.
+- [Local lab topology and diagrams](../lab/architecture/README.md): concrete runtime placement, networks and ports.
+- [API contract](../reference/api.md) and [current evidence](../validation/status.md).
+- [Open decisions](../decisions/README.md): network requirements, CA scope and production OS-account strategy remain open.

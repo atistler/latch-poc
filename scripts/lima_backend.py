@@ -7,7 +7,27 @@ import subprocess
 
 NAME = 'latch-arm64'
 REMOTE = '/home/stack/latch'
-PORTS = {'LAB_API_PORT': '9200', 'LAB_WORKER_PORT': '9202', 'LAB_BAO_PORT': '8200'}
+PORTS = {'LAB_GATEWAY_API_PORT': '9200', 'LAB_GATEWAY_SSH_PORT': '9202',
+         'LAB_GATEWAY_RDP_PORT': '9203', 'LAB_BAO_PORT': '8200'}
+PORT_ALIASES = {'LAB_API_PORT': 'LAB_GATEWAY_API_PORT',
+                'LAB_WORKER_PORT': 'LAB_GATEWAY_SSH_PORT'}
+
+
+def normalize_port_options(options):
+    """Copy explicit settings, migrate port aliases, and reject conflicting names.
+
+    Normalize before adding defaults so legacy custom ports remain authoritative.
+    Unrelated settings are preserved; the returned copy contains no legacy keys.
+    """
+    normalized = dict(options)
+    for old, new in PORT_ALIASES.items():
+        if old not in normalized:
+            continue
+        value = normalized.pop(old)
+        if new in normalized and str(normalized[new]) != str(value):
+            raise ValueError(f'{old} and {new} specify different ports; use {new} only')
+        normalized.setdefault(new, value)
+    return normalized
 
 
 def acceleration_mode(options):
@@ -18,6 +38,12 @@ def acceleration_mode(options):
 
 
 def configuration(options, chip, macos):
+    options = normalize_port_options(options)
+    ports = [str(options.get(key, default)) for key, default in PORTS.items()]
+    if any(not port.isascii() or not port.isdigit() or not 1024 <= int(port) <= 65535 for port in ports):
+        raise ValueError('Gateway and OpenBao ports must be from 1024 to 65535')
+    if len(set(map(int, ports))) != len(ports):
+        raise ValueError('Gateway and OpenBao ports must be different')
     match = re.search(r'Apple M(\d+)', chip)
     nested = bool(match and int(match[1]) >= 3 and int(macos.split('.')[0]) >= 15)
     accel = acceleration_mode(options)
@@ -78,6 +104,7 @@ def shell(*args):
 
 
 def compose_command(args, options):
+    options = normalize_port_options(options)
     # Neither Mac environment nor Docker Desktop's credentials/socket apply.
     env = ['sudo', 'env', '-u', 'DOCKER_HOST', '-u', 'DOCKER_CONTEXT',
            '-u', 'DOCKER_DEFAULT_PLATFORM', '-u', 'DOCKER_CONFIG']
@@ -112,7 +139,7 @@ def start(root, state, options):
 
 def sync(root, state, options):
     subprocess.run(shell('sudo', 'mkdir', '-p', REMOTE), check=True)
-    sources = ['guest', 'config', 'containers', 'latch_api', 'latch_common',
+    sources = ['guest', 'config', 'containers', 'latch_api', 'latch_common', 'scripts/windows',
                'compose.lima.yaml']
     producer = subprocess.Popen(['tar', '--no-xattrs', '-cf', '-', *sources], cwd=root, stdout=subprocess.PIPE)
     try:

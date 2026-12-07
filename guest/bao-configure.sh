@@ -33,22 +33,38 @@ bao write ssh-client-signer/roles/latch-warpgate - <<'EOF'
   "allow_user_certificates": true,
   "allow_host_certificates": false,
   "allow_user_key_ids": true,
-  "allowed_users": "ubuntu",
-  "default_user": "ubuntu",
+  "allowed_users": "*",
   "ttl": "5m",
   "max_ttl": "5m",
   "allowed_extensions": "permit-pty",
   "default_extensions": {"permit-pty": ""}
 }
 EOF
+bao write ssh-client-signer/roles/latch-bootstrap - <<'EOF'
+{
+  "key_type": "ca",
+  "allow_user_certificates": true,
+  "allow_host_certificates": false,
+  "allow_user_key_ids": true,
+  "allowed_users": "latch",
+  "default_user": "latch",
+  "ttl": "5m",
+  "max_ttl": "5m",
+  "allowed_extensions": "",
+  "default_extensions": {}
+}
+EOF
 bao policy write latch-warpgate - <<'EOF'
 path "ssh-client-signer/sign/latch-warpgate" { capabilities = ["update"] }
+path "ssh-client-signer/sign/latch-bootstrap" { capabilities = ["update"] }
 EOF
 if ! bao auth list -format=json | jq -e 'has("approle/")' >/dev/null; then
     bao auth enable approle
 fi
-# Gateway tokens can sign ubuntu certificates only. The POC stores its AppRole
-# secret ID in protected gateway state; no root token is given to Warpgate.
+# The gateway signs managed actor accounts and restricted bootstrap connections.
+# Target admission checks signed grant/session key IDs against its private ledger;
+# a wildcard signer does not admit native accounts. Only the gateway gets this
+# AppRole secret ID in protected state; no root token is given to Warpgate.
 bao write auth/approle/role/latch-warpgate token_policies=latch-warpgate \
     token_ttl=15m token_max_ttl=1h secret_id_num_uses=0 >/dev/null
 if ! bao auth list -format=json | jq -e 'has("userpass/")' >/dev/null; then

@@ -1,9 +1,13 @@
 #!/bin/bash
 set -euo pipefail
 umask 077
-# Keep connected ingress, OpenBao management and provider routes. The
+# Keep ingress and service management routes. The
 # gateway must not offer an alternate route into the tenant network.
 while ip route del default 2>/dev/null; do :; done
+# Reach the floating IP through the host router, preserving the ingress IP.
+if [[ -n ${LATCH_SERVER_ROUTE:-} ]]; then
+    ip route replace "$LATCH_SERVER_ROUTE" via "${LATCH_SERVER_NEXT_HOP:?Missing server next hop}" src 10.1.1.2
+fi
 # Reach device management through the lab router, never by joining its subnet.
 # Legacy deployments leave these unset and retain their connected routes only.
 if [[ -n ${LATCH_DEVICE_ROUTE:-} ]]; then
@@ -19,7 +23,7 @@ if [[ -f /config/warpgate.yaml && ! -f /data/tls.certificate.pem ]]; then
 fi
 if [[ ! -f /config/warpgate.yaml ]]; then
     [[ -s /config/admin-password ]] || {
-        echo 'Missing Warpgate bootstrap password. Run ./lab up to prepare it.' >&2
+        echo 'Missing Warpgate bootstrap password. Run latch up to prepare it.' >&2
         exit 1
     }
     WARPGATE_ADMIN_PASSWORD=$(cat /config/admin-password)
@@ -31,4 +35,21 @@ if [[ ! -f /config/warpgate.yaml ]]; then
         --if-config-exists skip
     unset WARPGATE_ADMIN_PASSWORD
 fi
-exec warpgate --config /config/warpgate.yaml run
+python3 /usr/local/bin/configure-warpgate /config/warpgate.yaml
+nginx -t -c /etc/nginx/latch-gateway.conf
+warpgate --config /config/warpgate.yaml run &
+gateway_pid=$!
+nginx -c /etc/nginx/latch-gateway.conf -g 'daemon off;' &
+filter_pid=$!
+stop_gateway() {
+    kill -TERM "$gateway_pid" "$filter_pid" 2>/dev/null || true
+    wait "$gateway_pid" "$filter_pid" 2>/dev/null || true
+}
+trap stop_gateway EXIT
+trap 'exit 143' TERM
+trap 'exit 130' INT
+# A failed filter must stop the gateway, and vice versa.
+set +e
+wait -n "$gateway_pid" "$filter_pid"
+status=$?
+exit "$status"

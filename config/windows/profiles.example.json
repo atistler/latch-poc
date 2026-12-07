@@ -1,0 +1,13 @@
+{
+  "bfdf2d3c-e1ad-4218-bcad-5cd1f950a2df": {
+    "ssh_ca_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA REPLACE_WITH_VERIFIED_OPENBAO_CA",
+    "gateway_sources": [
+      "192.0.2.10/32"
+    ],
+    "management_sources": [
+      "192.0.2.20/32"
+    ],
+    "rdp_dns_name": "100.64.10.121",
+    "rdp_certificate_thumbprint": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+  }
+}

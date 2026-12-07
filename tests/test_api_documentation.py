@@ -4,7 +4,8 @@ from pathlib import Path
 import subprocess
 import sys
 import unittest
-from unittest.mock import Mock
+from copy import deepcopy
+from unittest.mock import Mock, patch
 
 AVAILABLE = all(importlib.util.find_spec(name) for name in ('fastapi', 'httpx', 'cryptography'))
 if AVAILABLE:
@@ -19,8 +20,8 @@ if AVAILABLE:
 class APIDocumentation(unittest.TestCase):
     def apps(self):
         return (vendor_app(bao=Mock()),
-                device_app(Mock(), 'documentation-test-token-' + 'x' * 32),
-                server_app(Mock(), 'documentation-test-token-' + 'x' * 32))
+                device_app(Mock()),
+                server_app(Mock()))
 
     def test_redoc_and_both_schema_formats_are_public_and_side_effect_free(self):
         for app in self.apps():
@@ -41,17 +42,19 @@ class APIDocumentation(unittest.TestCase):
                 self.assertNotIn('/openapi.yaml', schema.json()['paths'])
 
     def test_grant_security_and_successful_response_shapes_are_documented(self):
-        for app, model in zip(self.apps()[1:], ('DeviceGrantResponse', 'ServerGrantResponse')):
+        for app in self.apps()[1:]:
             schema = app.openapi()
-            security = schema['components']['securitySchemes']['LatchBearer']
-            self.assertEqual((security['type'], security['scheme']), ('http', 'bearer'))
+            security = schema['components']['securitySchemes']['RackspaceIdentity']
+            self.assertEqual((security['type'], security['in'], security['name']),
+                             ('apiKey', 'header', 'X-Auth-Token'))
             for path, methods in schema['paths'].items():
                 for method, operation in methods.items():
                     if path.startswith('/v1/'):
-                        self.assertEqual(operation['security'], [{'LatchBearer': []}])
+                        self.assertEqual(operation['security'], [{'RackspaceIdentity': []}])
                         self.assertIn('401', operation['responses'])
                         code = '201' if method == 'post' else '200'
-                        self.assertIn(model, str(operation['responses'][code]))
+                        self.assertIn('GrantCredentials' if path.endswith('/credentials') else 'GrantResponse',
+                                      str(operation['responses'][code]))
                         self.assertFalse(any(p['in'] == 'header' and p['name'].lower() == 'authorization'
                                              for p in operation.get('parameters', [])))
                     else:
@@ -64,6 +67,47 @@ class APIDocumentation(unittest.TestCase):
         self.assertEqual(operation['responses']['200']['content']['application/json']['schema']['type'], 'string')
         self.assertIn('503', operation['responses'])
         self.assertNotIn('securitySchemes', schema['components'])
+
+    def test_shared_target_models_and_transport_specific_credential_route(self):
+        device, server = [app.openapi() for app in self.apps()[1:]]
+        self.assertEqual(device['components']['schemas']['GrantRequest'], server['components']['schemas']['GrantRequest'])
+        self.assertEqual(device['components']['schemas']['GrantResponse'], server['components']['schemas']['GrantResponse'])
+        for schema in (device, server):
+            models = schema['components']['schemas']
+            request = models['GrantRequest']['properties']
+            response = models['GrantResponse']['properties']
+            self.assertIn('target_id', request)
+            self.assertNotIn('format', request['target_id'])
+            self.assertIn('transport', models['GrantRequest']['required'])
+            self.assertEqual(response['target_type']['enum'], ['linux', 'windows', 'network_device'])
+            self.assertEqual(response['transport']['enum'], ['ssh', 'rdp'])
+            self.assertIn('access_role', request)
+            self.assertIn('access_role', response)
+            for old_field in ('server_id', 'device_id', 'account_id', 'account_type',
+                              'connection_protocol', 'role', 'principal', 'actor_id'):
+                self.assertNotIn(old_field, request)
+                self.assertNotIn(old_field, response)
+            expected = {'/health/live', '/v1/grants', '/v1/grants/{grant_id}'}
+            if schema is server:
+                expected.add('/v1/grants/{grant_id}/credentials')
+            self.assertEqual(set(schema['paths']), expected)
+
+    def test_exporter_merges_matching_routes_and_rejects_conflicting_operations_or_components(self):
+        from scripts.export_openapi import application_schemas, combined_schema
+        schemas = application_schemas()
+        combined = combined_schema()
+        self.assertEqual([server['url'] for server in combined['paths']['/v1/grants']['post']['servers']],
+                         ['http://device-api:8310', 'http://server-api:8320'])
+        changed = deepcopy(schemas)
+        changed[-1][0]['paths']['/v1/grants']['post']['description'] = 'Different operation semantics'
+        with patch('scripts.export_openapi.application_schemas', return_value=changed):
+            with self.assertRaisesRegex(ValueError, 'Conflicting operation'):
+                combined_schema()
+        changed = deepcopy(schemas)
+        changed[-1][0]['components']['schemas']['GrantRequest']['properties']['transport']['const'] = 'rdp'
+        with patch('scripts.export_openapi.application_schemas', return_value=changed):
+            with self.assertRaisesRegex(ValueError, 'Conflicting schema component'):
+                combined_schema()
 
     def test_checked_in_contract_has_not_drifted(self):
         root = Path(__file__).resolve().parents[1]

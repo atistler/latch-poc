@@ -15,21 +15,33 @@ KEY = 'ssh-rsa ' + base64.b64encode(b'public-key-fixture').decode()
 
 
 class NetworkIntegration(unittest.TestCase):
+    def test_target_id_is_independent_of_connection_hostname(self):
+        with tempfile.TemporaryDirectory() as temporary, \
+             patch.object(network, 'LAB_TARGET_ID', 'router-01'), \
+             patch.object(network, 'LAB_TARGET_HOST', 'router-01.example.test'):
+            state = Path(temporary)
+            network.merge_inventory(ROOT, state, KEY)
+            inventory = json.loads((state / 'device/inventory.json').read_text())
+        self.assertEqual(inventory['targets']['router-01']['host'], 'router-01.example.test')
+        self.assertEqual(inventory['permissions']['role:Racker']['router-01'], ['readonly', 'operator', 'admin'])
+        self.assertNotIn('router-01.example.test', inventory['targets'])
+
     def test_private_persistent_secret_and_existing_inventory_preserved(self):
         with tempfile.TemporaryDirectory() as temporary:
             state = Path(temporary)
             folder = network.prepare(ROOT, state)
             secret = (folder / 'tacacs-secret').read_bytes()
             config = {'devices': {'existing-router': {'host': '192.0.2.1'}},
-                      'permissions': {'alice': {'existing-router': ['readonly']}, 'lab-operator': {'existing-router': ['operator']}}}
+                      'permissions': {'alice': {'existing-router': ['readonly']}, 'role:Racker': {'existing-router': ['operator']}}}
             (folder / 'inventory.json').write_text(json.dumps(config))
             network.merge_inventory(ROOT, state, KEY)
             network.merge_inventory(ROOT, state, KEY)
             actual = json.loads((folder / 'inventory.json').read_text())
-            self.assertEqual(actual['devices']['existing-router'], config['devices']['existing-router'])
+            self.assertEqual(actual['targets']['existing-router'], {**config['devices']['existing-router'],
+                'target_type': 'network_device', 'transport': 'ssh'})
             self.assertEqual(actual['permissions']['alice'], config['permissions']['alice'])
-            self.assertEqual(actual['permissions']['lab-operator']['existing-router'], ['operator'])
-            self.assertEqual(actual['permissions']['lab-operator']['freertr'], ['readonly', 'operator', 'admin'])
+            self.assertEqual(actual['permissions']['role:Racker']['existing-router'], ['operator'])
+            self.assertEqual(actual['permissions']['role:Racker']['freertr'], ['readonly', 'operator', 'admin'])
             self.assertEqual(secret, (folder / 'tacacs-secret').read_bytes())
             self.assertEqual((folder / 'tacacs-secret').stat().st_mode & 0o777, 0o600)
             self.assertEqual((folder / 'inventory.json').stat().st_mode & 0o777, 0o600)
@@ -45,7 +57,7 @@ class NetworkIntegration(unittest.TestCase):
             network.merge_inventory(ROOT, state, KEY)
             path = folder / 'inventory.json'
             config = json.loads(path.read_text())
-            config['permissions']['lab-operator']['freertr'] = ['readonly']
+            config['permissions']['role:Racker']['freertr'] = ['readonly']
             path.write_text(json.dumps(config))
             before = path.read_bytes()
             with self.assertRaisesRegex(RuntimeError, 'permissions differ'):
@@ -60,7 +72,7 @@ class NetworkIntegration(unittest.TestCase):
             original = {'devices': {'freertr': {'host': 'freertr', 'port': 22,
                         'host_public_key': KEY, 'roles': ['readonly', 'operator']},
                         'other': {'host': '192.0.2.1'}},
-                        'permissions': {'lab-operator': {'freertr': ['readonly', 'operator']},
+                        'permissions': {'role:Racker': {'freertr': ['readonly', 'operator']},
                                         'alice': {'freertr': ['readonly']}}}
             path.write_text(json.dumps(original))
             before = path.read_bytes()
@@ -69,10 +81,11 @@ class NetworkIntegration(unittest.TestCase):
             self.assertEqual(backup.read_bytes(), before)
             self.assertEqual(backup.stat().st_mode & 0o777, 0o600)
             updated = json.loads(path.read_text())
-            self.assertEqual(updated['devices']['freertr']['roles'], ['readonly', 'operator', 'admin'])
-            self.assertEqual(updated['permissions']['lab-operator']['freertr'], ['readonly', 'operator', 'admin'])
+            self.assertEqual(updated['targets']['freertr']['access_roles'], ['readonly', 'operator', 'admin'])
+            self.assertEqual(updated['permissions']['role:Racker']['freertr'], ['readonly', 'operator', 'admin'])
             self.assertEqual(updated['permissions']['alice'], original['permissions']['alice'])
-            self.assertEqual(updated['devices']['other'], original['devices']['other'])
+            self.assertEqual(updated['targets']['other'], {**original['devices']['other'],
+                'target_type': 'network_device', 'transport': 'ssh'})
             network.merge_inventory(ROOT, state, KEY)
             self.assertEqual(backup.read_bytes(), before)
             self.assertEqual(json.loads(path.read_text()), updated)
@@ -84,7 +97,7 @@ class NetworkIntegration(unittest.TestCase):
             path = folder / 'inventory.json'
             original = {'devices': {'freertr': {'host': 'freertr', 'port': 22,
                         'host_public_key': KEY, 'roles': ['readonly']}},
-                        'permissions': {'lab-operator': {'freertr': ['readonly', 'operator']}}}
+                        'permissions': {'role:Racker': {'freertr': ['readonly', 'operator']}}}
             path.write_text(json.dumps(original))
             before = path.read_bytes()
             with self.assertRaisesRegex(RuntimeError, 'inventory differs'):
@@ -97,7 +110,7 @@ class NetworkIntegration(unittest.TestCase):
             state = Path(temporary)
             folder = network.prepare(ROOT, state)
             (folder / 'tacacs-secret').unlink()
-            (folder / 'tacacs-secret').symlink_to(folder / 'api-token')
+            (folder / 'tacacs-secret').symlink_to(folder / 'device-bao-token')
             with self.assertRaises(RuntimeError):
                 network.prepare(ROOT, state)
 
@@ -124,7 +137,7 @@ class NetworkIntegration(unittest.TestCase):
             commands = [call.args[0] for call in run.call_args_list]
             self.assertFalse(any('appliance.qcow2' in ' '.join(c) for c in commands))
             transfers = [call for call in run.call_args_list if 'input' in call.kwargs]
-            self.assertEqual(len(transfers), 7)
+            self.assertEqual(len(transfers), 6)
             self.assertEqual(transfers[-1].kwargs['input'], (folder / 'tacacs-secret').read_bytes())
 
 

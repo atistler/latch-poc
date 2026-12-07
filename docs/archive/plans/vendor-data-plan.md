@@ -2,7 +2,7 @@
 
 > Historical record. This document describes its original implementation stage. See the [current documentation](../../README.md) for deployment and operating instructions.
 
-Status: completed and live-validated on 2026-10-30. Management migrated with the existing OpenBao CA preserved; Nova DynamicJSON was validated with a separate fresh VM, no user data, correct CA and first-boot policy, successful/rejected certificate logins, fatal API/OpenBao outage behavior, recovery and profile snapshot checks. Disposable resources were removed and the original profile restored. Local evidence: `.state/dynamic-vm-validation.md`. The primary tenant was retained. Its replacement remains a separate decision described in [cutover/rollback](../../guides/vendor-data-cutover.md).
+Status: completed and live-validated on 2026-10-30. Management migrated with the existing OpenBao CA preserved; Nova DynamicJSON was validated with a separate fresh VM, no user data, correct CA and first-boot policy, successful/rejected certificate logins, fatal API/OpenBao outage behavior, recovery and profile snapshot checks. Disposable resources were removed and the original profile restored. Local evidence: `.state/dynamic-vm-validation.md`. The primary tenant was retained. Its replacement remains a separate decision described in [cutover/rollback](../../lab/vendor-data-cutover.md).
 
 This document retains the completed implementation's design and acceptance criteria. Its references to Boundary describe the gateway used during those historical checks. The subsequent [Warpgate migration](../warpgate-migration.md) replaces Boundary controller/worker/database with one agentless SSH gateway; it has its own acceptance checklist.
 
@@ -110,7 +110,7 @@ Acceptance: failed delivery prevents the disposable server from becoming a succe
 
 ### 6. Document and prepare an explicit migration
 
-Update README, infrastructure documentation and architecture diagram with Latch API, network placement, API contract, inspection commands and snapshot limitations. The [cutover/rollback procedure](../../guides/vendor-data-cutover.md) is prepared for review: it preserves the old VM and its disk, creates a replacement, validates it and then switches forwarding. Account for the replacement SSH host key explicitly.
+Update README, infrastructure documentation and architecture diagram with Latch API, network placement, API contract, inspection commands and snapshot limitations. The [cutover/rollback procedure](../../lab/vendor-data-cutover.md) is prepared for review: it preserves the old VM and its disk, creates a replacement, validates it and then switches forwarding. Account for the replacement SSH host key explicitly.
 
 Acceptance: no current tenant is replaced during implementation or validation without a separate cutover decision. The rollback procedure restores the previous Nova provider configuration and forwarding without deleting the old disk. Final verification reports API checks, real VM checks and any limitations separately.
 

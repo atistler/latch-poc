@@ -40,14 +40,26 @@
          tac.port = port;
 --- a/src/org/freertr/user/userConfig.java
 +++ b/src/org/freertr/user/userConfig.java
-@@ -197,7 +197,12 @@
+@@ -197,7 +197,24 @@
          cmd = new cmds("config", a);
          cmd.pipe = pipe;
          if (authorization != null) {
 -            authResult ntry = authorization.authUserCommand(username, a);
 +            authResult ntry;
 +            if (authorization instanceof org.freertr.auth.authTacacs) {
-+                ntry = ((org.freertr.auth.authTacacs) authorization).authConfigCommand(username, a);
++                String context = "global";
++                if (submode != null) {
++                    context = "unknown";
++                    List<String> running = submode.getShRun(1);
++                    if (running != null && !running.isEmpty() && running.get(0) != null) {
++                        String header = running.get(0).trim();
++                        if (header.length() > 0 && header.indexOf('\n') < 0 && header.indexOf('\r') < 0) {
++                            context = header;
++                        }
++                    }
++                }
++                // Prefix the raw command with router-derived scope, never caller-supplied context.
++                ntry = ((org.freertr.auth.authTacacs) authorization).authConfigCommand(username, context + " " + a);
 +            } else {
 +                ntry = authorization.authUserCommand(username, a);
 +            }

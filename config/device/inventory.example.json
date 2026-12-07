@@ -1,4 +1,4 @@
 {
-  "devices": {},
-  "permissions": {"lab-operator": {}}
+  "targets": {},
+  "permissions": {"role:Racker": {}}
 }

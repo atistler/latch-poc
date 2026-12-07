@@ -1,4 +1,4 @@
-"""Project-scoped Nova/Neutron adapter for Latch-owned SSH reachability.
+"""Project-scoped Nova/Neutron adapter for Latch-owned TCP reachability.
 
 The grant coordinator serializes ensure/remove calls per instance. Inventory,
 endpoint overrides and application credentials are operator-controlled inputs.
@@ -11,7 +11,7 @@ from uuid import UUID
 
 import httpx
 
-from latch_api.device_access import AccessError
+from latch_api.access import AccessError
 
 
 class OpenStackNetwork:
@@ -24,7 +24,7 @@ class OpenStackNetwork:
         self.region = config.get('region_name', 'RegionOne')
         self.interface = config.get('interface', 'public')
         self.overrides = config.get('endpoint_overrides', {})
-        self.gateway = str(ipaddress.IPv4Address(config.get('gateway_ip', '100.64.10.10'))) + '/32'
+        self.gateway = str(ipaddress.IPv4Address(config.get('gateway_ip', '10.1.1.2'))) + '/32'
         self._validate_url(self.auth_url)
         for endpoint in self.overrides.values():
             self._validate_url(endpoint)
@@ -105,13 +105,22 @@ class OpenStackNetwork:
                 raise AccessError('Server project does not match service credential', 403)
 
     @staticmethod
-    def _marker(server):
-        return 'latch-server:' + str(UUID(server.server_id))
+    def _internal_port(server):
+        # Older Linux inventory snapshots predate transport-specific paths.
+        return getattr(server, 'internal_port', 22)
+
+    @classmethod
+    def _marker(cls, server):
+        marker = 'latch-server:' + str(UUID(server.server_id))
+        port = cls._internal_port(server)
+        return marker if port == 22 else marker + ':tcp:' + str(port)
 
     @classmethod
     def _owned_marker(cls, server, description):
-        # Existing forwarding/security rules remain owned after renaming.
-        return description in (cls._marker(server), 'latch-vm:' + str(UUID(server.server_id)))
+        # Legacy names refer only to SSH. Peer transports are never adopted.
+        return (description == cls._marker(server)
+                or (cls._internal_port(server) == 22
+                    and description == 'latch-vm:' + str(UUID(server.server_id))))
 
     @staticmethod
     def _uuid(value):
@@ -147,24 +156,34 @@ class OpenStackNetwork:
             if group['project_id'] != server.project_id:
                 raise AccessError('Server security group belongs to another project', 409)
             for rule in group['security_group_rules']:
-                if not self._permits_ssh(rule):
+                if not self._permits_tcp_port(rule, self._internal_port(server)):
                     continue
-                if not self._gateway_only(rule):
-                    raise AccessError('Server SSH security groups must allow only the gateway /32', 409)
+                if not self._gateway_only(rule, self._internal_port(server)):
+                    message = ('Server SSH security groups must allow only the gateway /32'
+                               if self._internal_port(server) == 22 else
+                               'Server access security groups must allow only the gateway /32 and exact TCP port')
+                    raise AccessError(message, 409)
                 allowed = True
         return allowed
 
     @staticmethod
-    def _permits_ssh(rule):
+    def _permits_tcp_port(rule, port):
         if rule['direction'] != 'ingress' or rule.get('protocol') not in (None, 'tcp', '6', 6):
             return False
         low, high = rule.get('port_range_min'), rule.get('port_range_max')
-        return low is None or high is None or low <= 22 <= high
+        return low is None or high is None or low <= port <= high
 
-    def _gateway_only(self, rule):
-        return (rule.get('ethertype') == 'IPv4' and rule.get('remote_ip_prefix') == self.gateway
+    @staticmethod
+    def _permits_ssh(rule):
+        """Compatibility wrapper for SSH inventory and existing callers."""
+        return OpenStackNetwork._permits_tcp_port(rule, 22)
+
+    def _gateway_only(self, rule, internal_port=22):
+        return (rule.get('direction') == 'ingress' and rule.get('ethertype') == 'IPv4'
+                and rule.get('remote_ip_prefix') == self.gateway
                 and rule.get('protocol') in ('tcp', '6', 6)
-                and rule.get('port_range_min') == 22 and rule.get('port_range_max') == 22
+                and rule.get('port_range_min') == internal_port
+                and rule.get('port_range_max') == internal_port
                 and not rule.get('remote_group_id') and not rule.get('remote_address_group_id'))
 
     @staticmethod
@@ -173,7 +192,8 @@ class OpenStackNetwork:
 
     def _matches(self, server, rule):
         return (self._owned_marker(server, rule.get('description')) and rule.get('protocol') == 'tcp'
-                and rule.get('external_port') == server.port and rule.get('internal_port') == 22
+                and rule.get('external_port') == server.port
+                and rule.get('internal_port') == self._internal_port(server)
                 and rule.get('internal_port_id') == server.port_id
                 and rule.get('internal_ip_address') == server.internal_ip)
 
@@ -181,11 +201,12 @@ class OpenStackNetwork:
         """Open only the inventory forwarding; compatible preexisting SG rules remain owned by bootstrap."""
         allowed = self._verify(server)
         marker = self._marker(server)
+        internal_port = self._internal_port(server)
         if not allowed:
             self._request('POST', 'network', '/security-group-rules', {'security_group_rule': {
                 'security_group_id': server.security_group_id, 'direction': 'ingress',
-                'ethertype': 'IPv4', 'protocol': 'tcp', 'port_range_min': 22,
-                'port_range_max': 22, 'remote_ip_prefix': self.gateway, 'description': marker}})
+                'ethertype': 'IPv4', 'protocol': 'tcp', 'port_range_min': internal_port,
+                'port_range_max': internal_port, 'remote_ip_prefix': self.gateway, 'description': marker}})
         path = self._forwarding_path(server)
         rules = self._request('GET', 'network', path)['port_forwardings']
         owned = [rule for rule in rules if self._owned_marker(server, rule.get('description'))]
@@ -197,7 +218,7 @@ class OpenStackNetwork:
             raise AccessError('Server forwarding port is already owned by another rule', 409)
         if not owned:
             result = self._request('POST', 'network', path, {'port_forwarding': {
-                'protocol': 'tcp', 'external_port': server.port, 'internal_port': 22,
+                'protocol': 'tcp', 'external_port': server.port, 'internal_port': internal_port,
                 'internal_port_id': server.port_id, 'internal_ip_address': server.internal_ip,
                 'description': marker}})
             if not self._matches(server, result['port_forwarding']):
@@ -231,6 +252,6 @@ class OpenStackNetwork:
             raise AccessError('Refusing cleanup of a foreign security group', 409)
         for rule in group['security_group']['security_group_rules']:
             if self._owned_marker(server, rule.get('description')):
-                if not self._gateway_only(rule) or rule.get('port_range_min') != 22 or rule.get('port_range_max') != 22:
+                if not self._gateway_only(rule, self._internal_port(server)):
                     raise AccessError('Refusing cleanup of a modified Latch security rule', 409)
                 self._request('DELETE', 'network', '/security-group-rules/' + self._uuid(rule['id']), missing_ok=True)

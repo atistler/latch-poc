@@ -14,18 +14,18 @@ import uuid
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / 'scripts'))
-import lab
-from latch_api.device_access import Device, LDAPLease, WarpgateGateway
+import cli as commands
+from latch_api.device_access import NetworkDeviceTarget, LDAPLease, WarpgateGateway
 
 
 def main():
-    api = lab.gateway_api()
+    api = commands.gateway_api()
     gateway = WarpgateGateway(api)
     name = 'latch-device-' + uuid.uuid4().hex
     # RFC5737 TEST-NET-1 is deliberately unused: no connection is attempted.
     host, port = '192.0.2.254', 65022
-    public_key = (lab.STATE / 'gateway_ed25519.pub').read_text().strip()
-    device = Device(host, port, public_key)
+    public_key = (commands.STATE / 'gateway_ed25519.pub').read_text().strip()
+    device = NetworkDeviceTarget(host, port, public_key)
     expires = (datetime.now(timezone.utc) + timedelta(minutes=2)).isoformat().replace('+00:00', 'Z')
     before_pins = {pin['id'] for pin in api.request('GET', '/ssh/known-hosts')}
     try:

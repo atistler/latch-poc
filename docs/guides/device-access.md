@@ -1,82 +1,81 @@
-# Device access and credential lifecycle
+# Network device target access
 
-The device API leases temporary LDAP credentials from an isolated OpenBao service and configures per-grant Warpgate SSH targets. The existing tenant VM continues to use its separate OpenBao SSH certificate path.
+Latch grants an **actor** temporary access to a network device **target** over
+SSH. A **grant** binds the actor, target, transport, access policy and expiry.
+Each grant can authorize zero or multiple **sessions** while valid. The device
+login account is subordinate to the target; it is not the actor's identity.
+See the [definitions](../definitions/README.md).
 
-Use the [network-device lab guide](network-device-lab.md#build-and-use) to build
-and start the optional services. This page explains credential custody, trusted
-inventory, grant issuance and cleanup. The [access workflow](access-workflows.md#network-device-access)
-shows how those pieces grant end-to-end access.
+The current implementation uses a temporary LDAP account managed by OpenBao.
+Warpgate supplies that account's password to the device, which authenticates and
+authorizes commands through TACACS+. This is directory-backed device access;
+Latch does not provision or delete device-local accounts. Support for arbitrary
+device platforms depends on their authentication and command-policy integration.
 
-## Credential services
+## Request and use a grant
 
-`network-up` starts the directory and device foundation: `openldap`, `ldap-openbao` and `device-api`. It preserves the existing SSH CA service. OpenLDAP and the isolated LDAP OpenBao have persistent volumes; the API stores grant metadata in its own SQLite volume. The external OpenBao LDAP plugin is pinned to `secrets-ldap-v0.1.0`, with architecture-specific SHA-256 verification. No optional device service publishes a host port. [OpenBao LDAP engine](https://openbao.org/docs/secrets/ldap/), [plugin release](https://github.com/openbao/openbao-plugins/releases/tag/secrets-ldap-v0.1.0).
-
-```mermaid
-flowchart LR
-    CLI["Operator · ./lab"] -->|"Authenticated internal HTTP · POC token"| API["Latch device API"]
-    API -->|"Issue/revoke LDAP lease · scoped token"| BAO["Isolated LDAP OpenBao"]
-    BAO -->|"LDAPS 636 · constrained manager"| LDAP["OpenLDAP · temporary users + groups"]
-    API -->|"Pinned HTTPS · SSH target + expiry + cleanup"| WG["Existing Warpgate"]
-    WG --> REC["Persistent terminal recordings"]
-```
-
-The directory, LDAP OpenBao and device API use service management `10.1.3.0/24`. freeRouter SSH authenticates through tac_plus-ng against the temporary directory accounts. The separate vendor-data Latch API remains read-only with respect to OpenBao.
-
-## Administrative identity and secret custody
-
-Secrets are generated once in local `.state/lima/device/`, mode 0600, then securely copied into Lima `.state/device/`. Do not rotate these files by deleting them while persistent LDAP/Bao volumes exist. The POC uses a single fixed bearer token mapped by the server to `lab-operator`; it is not an enterprise identity integration. Internal HTTP for this API and isolated OpenBao is restricted to the private lab bridge and protected administration; use TLS and a real identity provider before deploying outside this POC. The device API runs as UID 10001 after copying private startup files into a temporary filesystem. It requires Warpgate administration rights for dynamic target management, so treat it as a privileged control service.
-
-For existing labs, migration copies only known state files from the prior
-directory when the destination file does not already exist. Existing Docker
-backing volumes retain their old physical names solely to preserve data; the
-logical service (`ldap-openbao`), Compose profile (`device`) and state directory
-(`.state/device/` in Lima) use generic device-access names. No appliance
-deployment is retained by this compatibility mapping.
-
-## Trusted inventory and role eligibility
-
-`network-up` registers freeRouter with its exported persistent host key. Trusted inventory is stored in `.state/lima/device/inventory.json` with an address, port, and **independently trusted** OpenSSH host public key:
-
-```json
-{
-  "devices": {
-    "freertr": {
-      "host": "REPLACE_WITH_PRIVATE_DEVICE_ADDRESS",
-      "port": 22,
-      "host_public_key": "REPLACE_WITH_TRUSTED_OPENSSH_PUBLIC_KEY",
-      "roles": ["readonly", "operator", "admin"]
-    }
-  },
-  "permissions": {"lab-operator": {"freertr": ["readonly", "operator", "admin"]}}
-}
-```
-
-The device and caller role lists independently constrain issuance. `readonly`
-permits operational diagnostics and outbound connections, `operator` adds all
-configuration-mode commands and saves, and `admin` permits all commands. An
-operator can change AAA configuration; this role is not a strict security
-boundary from admin. See
-the [command policy](network-device-lab.md#command-policy) for exclusions and
-[current validation status](../validation/status.md) for tested coverage.
-
-Run `./lab network-up` after changing inventory; it recreates the API as needed. Invalid host keys fail startup. Do not use `ssh-keyscan` output as the sole trust anchor. There is no request-body option to override the endpoint or caller identity.
-
-## Grant issuance and connection
+The current CLI obtains an internal Identity token through `tok`. The API requires
+the exact `Racker` role and derives grant ownership from the validated Identity
+user ID. Applications and automation are part of the actor model, but separate
+authentication methods are not implemented. Both the target's allowed access
+roles and the actor's permissions must permit the request.
 
 ```sh
-./lab device-grant --device freertr --role readonly --ttl 300
-./lab device-connect --grant GRANT_UUID
-./lab device-revoke --grant GRANT_UUID
+latch grant --target TARGET_ID --transport ssh --access-role readonly --ttl 300
+latch grant-status --grant GRANT_UUID
+latch connect --grant GRANT_UUID
+latch revoke --grant GRANT_UUID
 ```
 
-Each grant leases a unique LDAP username/password, creates a dedicated Warpgate user/role/**SSH target**, and authorizes the laptop public key. Responses contain only grant metadata and the SSH gateway username. LDAP passwords never appear in CLI output or the API response. Warpgate injects the password on its outgoing SSH connection. The grant coordinator keeps only lease identifiers and metadata in SQLite. Warpgate persists the target credential during its lifetime: protect its storage, backups and recordings; revocation invalidates the password but is not secure erasure of database pages or backups.
+Replace `TARGET_ID` with an authorized network device target ID and `GRANT_UUID`
+with the returned `grant_id`. Only the owning actor can inspect, connect with or
+revoke the grant. An Identity role establishes request eligibility; the grant's
+`access_role` selects device privileges. These are separate policies.
 
-## Expiry, revocation and recovery
+The supported access-role names are `readonly`, `operator` and `admin`. The
+implemented TACACS+ policy permits diagnostics for `readonly`, a narrow additional
+set of changes for `operator`, and all commands for `admin`. Consult the
+[implemented command policy](../lab/device-access.md#trusted-inventory-and-role-eligibility)
+before relying on a role: diagnostic commands can expose sensitive configuration
+or open outbound connections. The role name alone does not define a universal
+policy for every device platform.
 
-Maximum access duration is five minutes. A two-second worker reconciles durable state on startup and periodically, closes gateway sessions, removes temporary gateway objects and revokes the LDAP lease. Failed cleanup remains pending and is retried. Warpgate role assignment also has an expiry. An API or gateway outage may delay forced closure of an already established session; role expiry prevents new access and LDAP lease expiry invalidates the credential, but neither alone terminates existing SSH sessions. Recovery must reconcile them. The service is single-process; do not run multiple workers against the same grant database. It refuses issuance if Warpgate recording or strict host-key checking is disabled, or a default role would grant unintended access.
+## Credentials and target trust
 
-## Verification scope
+Each grant creates a unique leased LDAP username/password and isolated gateway
+admission. The client authenticates to Warpgate using its SSH key; Warpgate uses
+the temporary password on its separate connection to the target. The API response
+and CLI output do not expose that password. The target's AAA logs identify the
+temporary LDAP account; gateway records associate sessions with the grant.
 
-`network-verify` checks real LDAP password binds, group membership, password hashing, constrained manager/reader ACLs and explicit lease revocation before exercising device SSH and command policy. The offline suite also covers ownership checks, concurrent grant isolation, partial failures, durable restart cleanup, HTTP authentication and the expiry worker. See the [network-device guide](network-device-lab.md#command-policy) for command policy,
-the [acceptance checklist](../validation/network-device-checklist.md) for required
-evidence and the [current validation status](../validation/status.md) for results.
+Trusted inventory fixes the target endpoint and independently trusted SSH host
+key. A request cannot choose a different actor, endpoint or host-key pin.
+Warpgate rejects a host-key mismatch. Obtaining a key from an endpoint alone does
+not establish its identity; operators must establish trust through a separate
+provisioning or administration channel.
+
+`gateway_ssh_username` identifies the gateway's `user:target` selector, rather
+than the LDAP login account. Warpgate records terminal sessions. `latch sessions`
+lists gateway session metadata; recordings are separate objects available through
+the gateway's administration interface.
+
+## Expiry and cleanup
+
+The maximum grant lifetime is 300 seconds from the start of issuance, and a
+shorter LDAP lease can reduce it. Connecting does not extend the deadline.
+Disconnecting closes a session without revoking the grant.
+
+Revocation or expiry closes the grant's gateway sessions, removes temporary
+gateway admission and revokes its LDAP lease. Grant state persists across service
+restart. Failed cleanup enters `cleanup_pending` and is retried; confirm the grant
+reaches `revoked` before treating cleanup as complete.
+
+Gateway membership expiry and LDAP account expiry prevent new access but do not
+independently close an established SSH session. A service outage can delay active
+termination until cleanup recovers. Revoking a password also does not erase old
+database pages, backups or session recordings.
+
+See the [general access workflows](access-workflows.md),
+[network device implementation and runbook](../lab/device-access.md),
+[command reference](../reference/commands.md#network-device-access) and
+[API authentication](../reference/api.md#actor-authentication).

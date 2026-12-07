@@ -1,0 +1,179 @@
+# Windows Server acceptance target
+
+This runbook adds a real Windows Server target to the lab's OS inventory. The
+[inventory template](../../config/windows/inventory.example.json) describes a
+target configuration, **not a deployed VM or successful acceptance result**.
+Use a reachable x64 Windows Server standalone/member server. Domain controllers
+are unsupported because this workflow requires local accounts. No Windows media
+or evaluation VM is downloaded or created automatically.
+
+## Prepare a Windows Server image
+
+If no suitable target exists, use the official
+[Microsoft Windows Server 2025 evaluation ISO or VHDX](https://www.microsoft.com/en-us/evalcenter/download-windows-server-2025).
+The evaluation expires after 180 days and requires internet activation within
+the first ten days to avoid automatic shutdown. Review the applicable terms;
+downloading an evaluation disk does not establish a licensed production image.
+
+The Microsoft VHDX is **not a cloud-ready image**. Converting its disk format does
+not install drivers or Cloudbase-Init. Preserve the downloaded disk and prepare
+a separate build copy. QEMU supports [VHDX conversion to qcow2](https://www.qemu.org/docs/master/tools/qemu-img.html):
+
+```sh
+qemu-img info --output=json Server2025.vhdx
+qemu-img convert -p -f vhdx -O qcow2 Server2025.vhdx windows-build.qcow2
+```
+
+These are preparation examples, not evidence that this VHDX has booted in the
+lab. Inspect its firmware/boot-controller requirements before choosing the build
+VM configuration. The [OpenStack Windows image guide](https://docs.openstack.org/openstack-ansible/latest/admin/openstack-operations/building-windows-image.html)
+documents the alternative ISO installation and generic preparation sequence:
+
+1. Complete first boot through a trusted console, including license review and
+   initial administrator setup. Install the signed VirtIO storage/network drivers
+   appropriate to Windows Server 2025 and the final QEMU controller. Verify a
+   successful boot using that controller before publishing the image.
+2. Install [stock x64 Cloudbase-Init](https://cloudbase.it/cloudbase-init/).
+   Configure `metadata_services=cloudbaseinit.metadata.services.configdrive.ConfigDriveService`
+   and retain `cloudbaseinit.plugins.common.userdata.UserDataPlugin` in its normal
+   elevated plugin sequence. The [config-drive service](https://cloudbase-init.readthedocs.io/en/latest/services.html)
+   reads local metadata without HTTP; the [user-data plugin](https://cloudbase-init.readthedocs.io/en/latest/plugins.html)
+   runs the supplied PowerShell. No custom Latch plugin is needed.
+3. Generalize with Sysprep, shut down, and capture a private image without booting
+   it again. Publish it with the verified x64 firmware, disk and network settings,
+   then follow the config-drive launch procedure below.
+
+Do not silently suppress license interaction: Microsoft's
+[`AcceptEula`](https://learn.microsoft.com/en-us/windows-hardware/customize/desktop/unattend/microsoft-windows-setup-userdata-accepteula)
+setting accepts terms, while [`HideEULAPage`](https://learn.microsoft.com/en-us/windows-hardware/customize/desktop/unattend/microsoft-windows-shell-setup-oobe-hideeulapage)
+hides their display. Cloudbase's [stock Sysprep answer file](https://github.com/cloudbase/cloudbase-init-installer/blob/master/CloudbaseInitSetup/Unattend.xml)
+hides that page and skips OOBE. Review this behavior before using its automated
+Sysprep option; unattended initialization without a license step is not verified.
+
+On Apple Silicon, an x64 guest requires QEMU software emulation (TCG), not ARM
+hardware acceleration. Boot success and usable Windows desktop performance are
+unverified. Budget memory for both Windows and the running lab, plus disk space
+for build, Glance and Nova copies. A suitable x64 host avoids this emulation
+constraint; a native RDP client is still required for acceptance.
+
+## Prepare the target
+
+Use a VM or physical server with adequate installed-OS/update storage. The default
+ARM Linux Lima lab does not include a Windows Server target; a remote target is suitable.
+For Nova VMs or Nova-backed Ironic nodes, follow the complete
+[Windows guest contract](../guides/vendor-data.md#windows-guest-contract): render
+self-contained PowerShell with `scripts/windows/render-user-data.py`, then launch
+with `--use-config-drive --user-data`. Stock `ConfigDriveService` and elevated
+`UserDataPlugin` must already work in the image. Beyond the generic cloud image
+preparation above, no Latch-specific image customization, custom plugin or HTTP
+metadata is needed. Standalone Ironic is outside this
+procedure. Stock Windows does not execute the API's `vendor_data2.json` envelope.
+
+Supply the SSH **public** CA in the trusted profile, gateway/management source
+CIDRs and target TLS identity. No account password is preseeded or stored in the
+OS API. Either preinstall the trusted RDP certificate/private key or use the
+renderer CLI's optional PFX/passphrase/CA delivery together. That rendered file
+and config drive contain TLS private material and must be kept private. No SSH
+CA private key or RDP account password belongs in user data. A fixed image-ID map
+does not itself provide per-target certificate issuance or identity selection.
+
+For an existing target, copy both [bootstrap.ps1](../../scripts/windows/bootstrap.ps1)
+and [accounts.ps1](../../scripts/windows/accounts.ps1) into the same protected
+directory. From an elevated console or independently verified management path:
+
+```powershell
+$ca = Get-Content -LiteralPath C:\Provisioning\latch-user-ca.pub -Raw
+.\bootstrap.ps1 -SshCaPublicKey $ca `
+  -GatewaySources 192.0.2.10/32 `
+  -ManagementSources 192.0.2.20/32 `
+  -RdpDnsName win-server.example.test `
+  -RdpCertificateThumbprint REPLACE_WITH_INSTALLED_CERT_THUMBPRINT
+```
+
+Replace all examples with trusted values. The manual procedure assumes the
+current CA-issued certificate/private key is installed, with target chain trust
+and NETWORK SERVICE key access. The Cloudbase default administrator username
+must differ from `latch` and actor logins; bootstrap rejects unmanaged accounts.
+Optional `-AccountName latch_access` is a migration-only cleanup marker for an
+owned old standing SSH account; it creates no actor login.
+OpenSSH installation may require an available Windows capability source.
+
+Bootstrap owns a restricted management `latch` account and a managed SSH actor
+group. It creates no standing actor SSH login; grants create temporary standard
+actor accounts. It omits RDP group membership from management/SSH actors and
+removes Administrator membership from SSH actors. This does not install an
+explicit deny-RDP logon right; review local and domain policy for additional logon
+entitlements. It installs the forced helper and minute SYSTEM sweep, and configures NLA/TLS RDP with source-scoped
+firewall rules. Matching additional broad allow rules fail validation and require
+review. GPO and upstream firewalls need independent checks.
+
+Inspect a **fresh** `C:\ProgramData\Latch\bootstrap.json`, then rerun bootstrap
+with `-ValidateOnly` and the same parameters. User-data DONE alone is insufficient:
+ordinary exit-code-1 user data can be marked DONE and has no automatic retry
+guarantee. Verify SIDs/ownership, CA-only SSH, denied interactive management login,
+standard SSH/RDP restrictions, helper ACLs, scheduled sweep, certificate binding,
+services and effective firewall. Preserve ownership markers during repair.
+
+## Configure Latch
+
+1. Add the Windows template to `.state/lima/vm/inventory.json` alongside Linux
+   targets. Retained `username` is compatibility state, not an actor login choice. A trusted
+   `transports.ssh` endpoint/host-key pin is mandatory even for RDP-only actor
+   policy because management uses SSH. Add the optional `rdp` endpoint with
+   `verify_tls: true` and `nla: true`. The RDP certificate must match that
+   endpoint's `host`: the example FIP `100.64.10.121` needs typed IP SAN
+   `100.64.10.121`. There is no TLS-name override or separate target `management`
+   object; restricted principal `latch` uses the same pinned SSH endpoint. Permissions
+   independently permit `ssh`/`rdp`. Remove old `credential_file` references;
+   no fixed Windows target password or secret staging file is used.
+2. Configure the top-level service-reachable `management_gateway` endpoint/pin.
+   The `latch` bootstrap signing principal must be permitted independently from
+   actor signing. Fetch the target host key through a trusted console/provisioning
+   path; do not accept an unauthenticated first connection as its pin.
+3. Install the target RDP issuing CA in Warpgate's system trust store. Verify
+   gateway-to-target TCP 22/3389 routing and TLS SAN/chain validation. Keep direct
+   client paths blocked. For OpenStack-managed targets, supply the template's
+   trusted `network` UUIDs/internal IP and reserve external SSH/RDP forwarding
+   ports on the same floating IPv4 endpoint. Latch validates Nova/Neutron ownership
+   and creates gateway-only rules/forwardings to internal TCP 22/3389. SSH remains
+   for management while any grant needs it; the RDP path closes after its final
+   grant. Without `network`, infrastructure must supply preconfigured reachability.
+4. Deploy through the lab's normal configuration flow. The RDP listener defaults
+   to laptop `localhost:9203` → gateway `3389` (`LAB_GATEWAY_RDP_PORT`). The
+   client-facing gateway certificate must also be trusted and match `localhost`.
+   It is independent of the target TLS certificate.
+
+## Run real acceptance
+
+Install the CLI, configure a working `tok` Racker login and a native RDP client.
+From a client outside the permitted target source networks:
+
+```sh
+python3 tests/live_windows_gateway.py --run --target win-server-acceptance \
+  --check-direct-denial \
+  --untrusted-rdp-target win-server-untrusted-cert
+```
+
+The negative target is an operator-configured endpoint with incorrect RDP trust;
+TLS verification must remain enabled. The harness does not alter that resource.
+There is no fixed target-password negative fixture. Direct-path checks only
+establish denial when run from outside all allowed source CIDRs.
+
+Required evidence includes Windows Server/x64/non-DC identity; temporary actor-account
+SSH creation, overlap/final-lease deletion with CA authentication and pinned host key; password/unsigned/wrong-principal
+SSH denial; SSH revoke/expiry and reconnect denial; real native RDP with NLA and
+both TLS boundaries; and rejection of untrusted target TLS and direct paths.
+For RDP, prove overlapping grants have different `lat_<16 UUIDhex>` accounts,
+revoking one leaves the other usable, and revoke/expiry logs off the ended grant's
+Windows sessions and deletes its account. Also verify cleanup retry/restart and
+expired-account sweep with the API unavailable. For SSH, prove two same-actor grants share the temporary login,
+ending one preserves the peer, and the final lease removes the login. A gateway disconnect alone does
+not establish Windows logoff/account deletion. Record what the harness observes
+and what requires a trusted console/manual check; do not label unobserved
+requirements as passed.
+
+The harness revokes its own grants in `finally` and reports incomplete cleanup.
+Protect reports from passwords, TLS private keys and credential artifacts. Update
+[validation status](../validation/status.md) only with actual evidence. An open
+TCP 3389 listener, PowerShell parsing or mocked Windows commands do not establish
+first boot, native desktop interoperability or target account cleanup.

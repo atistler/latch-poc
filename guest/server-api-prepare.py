@@ -1,4 +1,4 @@
-"""Bootstrap project-scoped Server API credentials; run with sourced OpenStack admin env.
+"""Bootstrap project-scoped Linux target adapter credentials; run with sourced OpenStack admin env.
 
 Only resource identifiers are printed. The application credential stays in an
 owner-only file inside the Linux host, never in CLI arguments or laptop state.
@@ -33,6 +33,27 @@ def prepare():
     floating_ips = os_cli('floating', 'ip', 'list', '--floating-ip-address', '100.64.10.120')
     if len(floating_ips) != 1 or port['device_id'] != server['id']:
         raise RuntimeError('VM inventory does not match provisioned resources')
+    # Retire only the exact unmarked SSH rule created by the old lab. Rules
+    # owned by grants or administrators are left to their existing owner.
+    rules = group.get('rules', [])
+    old_bootstrap = [rule for rule in rules
+                     if rule.get('direction') == 'ingress' and rule.get('ethertype') == 'IPv4'
+                     and rule.get('protocol') == 'tcp'
+                     and rule.get('port_range_min') == rule.get('port_range_max') == 22
+                     and rule.get('remote_ip_prefix') == '100.64.10.10/32'
+                     and not rule.get('description') and not rule.get('remote_group_id')
+                     and not rule.get('remote_address_group_id')]
+    if old_bootstrap:
+        has_new = any(rule.get('direction') == 'ingress' and rule.get('protocol') == 'tcp'
+                      and rule.get('port_range_min') == rule.get('port_range_max') == 22
+                      and rule.get('remote_ip_prefix') == '10.1.1.2/32' for rule in rules)
+        if not has_new:
+            os_cli('security', 'group', 'rule', 'create', group['id'], '--ingress',
+                   '--ethertype', 'IPv4', '--protocol', 'tcp', '--dst-port', '22',
+                   '--remote-ip', '10.1.1.2/32')
+        for rule in old_bootstrap:
+            subprocess.run(['openstack', 'security', 'group', 'rule', 'delete', rule['id']],
+                           check=True, stdout=subprocess.DEVNULL)
     credential_file = directory / 'openstack.json'
     if not credential_file.exists():
         password = secrets.token_urlsafe(40)
@@ -72,11 +93,16 @@ def prepare():
             raise RuntimeError('OpenStack returned incomplete application credentials')
         with open(credential_file, 'x', opener=lambda path, flags: os.open(path, flags, 0o600)) as stream:
             json.dump(config, stream)
+    # Keep existing scoped credentials while upgrading the gateway source.
+    config = json.loads(credential_file.read_text())
+    config['gateway_ip'] = '10.1.1.2'
+    credential_file.write_text(json.dumps(config))
+    credential_file.chmod(0o600)
     inventory = {'server_id': server['id'], 'project_id': server['project_id'],
                       'port_id': port['id'], 'floating_ip_id': floating_ips[0]['ID'],
                       'host': '100.64.10.120', 'port': 22001,
                       'internal_ip': '192.168.20.15', 'security_group_id': group['id'],
-                 'login': 'ubuntu'}
+                 'username': 'ubuntu', 'target_type': 'linux', 'transport': 'ssh'}
     if '--retire-legacy' in sys.argv:
         rules = os_cli('floating', 'ip', 'port', 'forwarding', 'list', inventory['floating_ip_id'])
         for rule in rules:
@@ -97,7 +123,7 @@ if __name__ == '__main__':
         prepare()
     except Exception as error:
         # Upstream SDK exceptions may contain credential material.
-        print('Server API inventory/credential bootstrap failed (' + type(error).__name__ + ')', file=sys.stderr)
+        print('Linux target adapter inventory/credential bootstrap failed (' + type(error).__name__ + ')', file=sys.stderr)
         if isinstance(error, RuntimeError):
             print(str(error), file=sys.stderr)
         sys.exit(1)

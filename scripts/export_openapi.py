@@ -22,12 +22,12 @@ def application_schemas():
     return [
         (vendor_app().openapi(), {'url': 'http://127.0.0.1:8300',
                                  'description': 'Vendor-data service on the Linux host loopback'}),
-        (device_app(object(), 'schema-generation-placeholder-token').openapi(),
+        (device_app(object()).openapi(),
          {'url': 'http://device-api:8310',
-          'description': 'Optional device access service on Docker service management'}),
-        (server_app(object(), 'schema-generation-placeholder-token').openapi(),
+          'description': 'Network device target adapter on Docker service management'}),
+        (server_app(object()).openapi(),
          {'url': 'http://server-api:8320',
-          'description': 'Server access service on Docker service management'}),
+          'description': 'Linux and Windows target adapter on Docker service management'}),
     ]
 
 
@@ -51,14 +51,15 @@ def combined_schema():
         for path, methods in schema['paths'].items():
             output = result['paths'].setdefault(path, {})
             for method, definition in methods.items():
+                definition = deepcopy(definition)
+                if path == '/health/live' and method == 'get':
+                    definition['operationId'] = 'latchLiveness'
+                    definition['tags'] = ['Health']
                 if method in output:
-                    # All services deliberately expose the same liveness shape.
-                    if path != '/health/live' or method != 'get':
+                    previous = {key: value for key, value in output[method].items() if key != 'servers'}
+                    current = {key: value for key, value in definition.items() if key != 'servers'}
+                    if previous != current:
                         raise ValueError(f'Conflicting operation: {method} {path}')
-                    if output[method]['responses'] != definition['responses']:
-                        raise ValueError('Conflicting liveness response schema')
-                    output[method]['operationId'] = 'latchLiveness'
-                    output[method]['tags'] = ['Health']
                     output[method]['servers'].append(server)
                 else:
                     output[method] = {**deepcopy(definition), 'servers': [server]}

@@ -1,0 +1,16 @@
+# First build containers/Dockerfile.warpgate as latch-warpgate-os-test.
+# This disposable fixture exercises the same pinned gateway binary/config.
+FROM ghcr.io/openbao/openbao:2.7.2 AS bao
+FROM latch-warpgate-os-test:latest
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+    openssh-server jq sudo procps python3-cryptography python3-fastapi && rm -rf /var/lib/apt/lists/*
+COPY --from=bao /usr/bin/bao /usr/local/bin/bao
+WORKDIR /home/stack/latch
+COPY guest ./guest
+COPY latch_common ./latch_common
+COPY latch_api ./latch_api
+COPY scripts ./scripts
+COPY tests ./tests
+COPY containers/warpgate-http.conf ./containers/warpgate-http.conf
+COPY containers/warpgate_config.py ./containers/warpgate_config.py
+ENTRYPOINT ["bash", "tests/gateway-management-integration.sh"]

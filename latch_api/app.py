@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from latch_api.openbao import CAUnavailable, OpenBaoClient
 from latch_api.profiles import render
+from latch_common.windows import render_windows, validate_windows_profiles
 from latch_api.documentation import (LivenessResponse, ReadinessResponse,
                                      error_responses, install_documentation)
 
@@ -27,7 +28,7 @@ class NovaContext(BaseModel):
     user_data: str | None = Field(default=None, alias='user-data')
 
 
-def create_app(bao=None, profile_revision=None):
+def create_app(bao=None, profile_revision=None, windows_profiles=None):
     app = FastAPI(title='Latch vendor-data API', version='1.0.0', docs_url=None,
                   redoc_url='/docs', description=(
                       'Nova dynamic vendor-data delivery. Returns public SSH CA trust '
@@ -38,6 +39,15 @@ def create_app(bao=None, profile_revision=None):
     revision = profile_revision or os.environ.get('LATCH_PROFILE_REVISION', 'openbao-v1')
     # Reject invalid operator configuration during application startup.
     render('', '', revision)
+    if windows_profiles is None:
+        profile_path = os.environ.get('LATCH_WINDOWS_PROFILES_FILE')
+        if profile_path:
+            from pathlib import Path
+            try:
+                windows_profiles = json.loads(Path(profile_path).read_text())
+            except (OSError, ValueError):
+                raise ValueError('Cannot load operator Windows image profiles') from None
+    windows_profiles = validate_windows_profiles({} if windows_profiles is None else windows_profiles)
 
     @app.get('/health/live', operation_id='vendorLiveness', tags=['Vendor-data health'],
              responses={200: {'model': LivenessResponse}})
@@ -55,14 +65,28 @@ def create_app(bao=None, profile_revision=None):
         return {'status': 'ready', 'profile_revision': revision, 'ssh_ca_fingerprint': fingerprint}
 
     @app.post('/v1/vendor-data', response_model=str, operation_id='getVendorData',
-              tags=['Vendor data'], summary='Render Nova cloud-init vendor data',
+              tags=['Vendor data'], summary='Render Nova platform vendor data',
               description=('Nova supplies instance context. The response is a JSON string '
-                           'containing cloud-config, not a JSON object. Tenant metadata '
-                           'cannot override the trusted CA or platform SSH policy.'),
+                           'containing Linux cloud-config or marked Windows PowerShell, not a JSON object. '
+                           'An operator image-ID map selects Windows policy. Stock Cloudbase-Init does '
+                           'not execute this vendor-data envelope; deliver the shared Windows renderer '
+                           'output as config-drive user data instead. No custom image plugin or '
+                           'guest HTTP metadata access is required. Tenant metadata cannot '
+                           'override platform policy. Windows actor credentials are created on demand; '
+                           'the config-drive renderer can securely deliver the RDP TLS certificate.'),
               responses=error_responses(**{'503': 'The SSH CA is unavailable or invalid.'}))
     async def vendor_data(context: NovaContext):
         started = time.monotonic()
         fields = {'instance_id': str(context.instance_id), 'profile_revision': revision}
+        try:
+            image_id = str(UUID(context.image_id)) if context.image_id else None
+        except ValueError:
+            image_id = None
+        if image_id in windows_profiles:
+            fields.update(outcome='served', target_type='windows',
+                          latency_ms=round((time.monotonic() - started) * 1000))
+            logger.info(json.dumps(fields))
+            return render_windows(windows_profiles[image_id], revision)
         try:
             ca, fingerprint = await client.public_ca()
         except CAUnavailable:

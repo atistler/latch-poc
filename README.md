@@ -1,0 +1,30 @@
+# Latch
+
+Latch is a privileged access management (PAM) proof of concept for Linux and
+Windows operating systems and network devices, using SSH and native RDP.
+**Zero standing permissions is a primary goal:** actors should receive access
+only for the lifetime of an authorized grant, with admission, sessions and
+temporary accounts removed when access ends.
+
+The implementation coordinates temporary actor-named Linux accounts with
+standard or administrator privileges, temporary actor-named Windows SSH accounts with certificate authentication,
+temporary local accounts for individual Windows RDP grants, and leased network
+device credentials. Windows domain controllers, Active Directory integration
+and browser RDP are outside the current scope.
+
+Zero standing permissions describes the goal, rather than a guarantee that every
+target has no persistent identity or privilege. Restricted management identities
+and supporting service permissions remain; cleanup depends on available services,
+and an administrator can establish
+persistence outside managed resources. Real Windows Server first-boot and
+SSH/RDP acceptance remains pending.
+
+The package installs two commands: `latch` requests and uses access grants;
+`latch-lab` builds, verifies and operates the local test environment. See the
+[access command reference](docs/reference/commands.md) and
+[lab command reference](docs/lab/commands.md).
+
+Start with the [documentation](docs/README.md), [definitions](docs/definitions/README.md),
+[architecture](docs/architecture/README.md) or [local lab setup](docs/lab/getting-started.md).
+See [validation status](docs/validation/status.md) for verified behavior and open
+acceptance checks, and [production planning](docs/production/README.md) for deployment work.

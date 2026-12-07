@@ -16,10 +16,11 @@ they are not the current deployment inventory. Start with the
   [implemented design](designs/2026-11-03-server-access.md): API coordination,
   certificate-backed grants and the explicit server grant/connect CLI.
 
-Unimplemented [server-role restrictions](../design/server-roles.md) are kept
-outside the archive as a clearly marked proposal. For current test coverage,
+The strict Linux `readonly` and `operator` [role catalogs](../design/server-roles.md)
+remain proposals outside the archive; Linux `standard` and `admin` are implemented.
+For current test coverage,
 use the [validation status](../validation/status.md).
 
-The current network-device path has its own [guide and acceptance status](../guides/network-device-lab.md).
+The current network-device path has its own [guide and acceptance status](../lab/network-device-lab.md).
 
 - [Network-device implementation coordination](plans/network-open-source-implementation.md): original task ownership and interface notes.

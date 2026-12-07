@@ -12,7 +12,7 @@ Live validation completed on 2026-10-30 using Boundary before the Warpgate migra
 - [x] 3. Deploy Latch API and configure both Nova compute/metadata files, including empty StaticJSON compatibility entry; verify readiness/idempotence.
 - [x] 4. Boot a disposable VM without user data; inspect config drive and prove CA trust, first-boot policy and certificate login/rejections.
 - [x] 5. Prove fatal API/OpenBao failure behavior, existing-VM availability, recovery and configuration snapshots.
-- [x] 6. Document findings and reversible [tenant cutover](../../guides/vendor-data-cutover.md); clean disposable resources and restore the profile. Primary-tenant replacement is not authorized or performed.
+- [x] 6. Document findings and reversible [tenant cutover](../../lab/vendor-data-cutover.md); clean disposable resources and restore the profile. Primary-tenant replacement is not authorized or performed.
 
 Full design: [plan.md](vendor-data-plan.md).
 

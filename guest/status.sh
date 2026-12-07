@@ -8,6 +8,6 @@ if [[ -f "$DATA/install-complete" ]]; then
     openstack server list
 else
     systemctl --no-pager --full status latch-install || true
-    echo 'Installation has not completed. Follow ./lab logs'
+    echo 'Installation has not completed. Follow latch-lab logs'
     exit 1
 fi

@@ -7,6 +7,8 @@ services:
     init: true
     cap_add: [NET_ADMIN]
     environment:
+      LATCH_SERVER_ROUTE: 100.64.10.120/32
+      LATCH_SERVER_NEXT_HOP: 10.1.1.254
       LATCH_DEVICE_ROUTE: 10.1.4.0/24
       LATCH_DEVICE_NEXT_HOP: 10.1.3.253
     extra_hosts:
@@ -21,11 +23,10 @@ services:
         ipv4_address: 10.1.1.2
       management:
         ipv4_address: 10.1.3.10
-      provider:
-        ipv4_address: 100.64.10.10
     ports:
-      - "127.0.0.1:${LAB_API_PORT:-9200}:8888"
-      - "127.0.0.1:${LAB_WORKER_PORT:-9202}:2222"
+      - "127.0.0.1:${LAB_GATEWAY_API_PORT:-${LAB_API_PORT:-9200}}:8888"
+      - "127.0.0.1:${LAB_GATEWAY_SSH_PORT:-${LAB_WORKER_PORT:-9202}}:2222"
+      - "127.0.0.1:${LAB_GATEWAY_RDP_PORT:-9203}:3389"
     volumes:
       - ./.state/warpgate:/config
       - warpgate:/data
@@ -57,6 +58,9 @@ services:
     init: true
     environment:
       OPENBAO_ADDR: http://openbao:8200
+      LATCH_WINDOWS_PROFILES_FILE: /config/windows/profiles.json
+    volumes:
+      - ./config/windows:/config/windows:ro
     depends_on:
       openbao:
         condition: service_healthy
@@ -87,7 +91,6 @@ services:
         condition: service_healthy
     volumes:
       - vm-grants:/data
-      - ./.state/vm/api-token:/secrets/api-token:ro
       - ./.state/vm/openstack.json:/secrets/openstack.json:ro
       - ./.state/vm/inventory.json:/config/inventory.json:ro
       - ./.state/warpgate/admin-password:/gateway/admin-password:ro
@@ -97,6 +100,15 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+  ingress-probe:
+    profiles: [diagnostics]
+    build:
+      context: .
+      dockerfile: containers/Dockerfile.warpgate
+    entrypoint: [nc]
+    networks:
+      control:
+        ipv4_address: 10.1.1.3
   provider-probe:
     profiles: [diagnostics]
     build:
@@ -166,7 +178,6 @@ services:
         condition: service_healthy
     volumes:
       - device-grants:/data
-      - ./.state/device/api-token:/secrets/api-token:ro
       - ./.state/device/device-bao-token:/secrets/device-bao-token:ro
       - ./.state/device/inventory.json:/config/inventory.json:ro
       - ./.state/warpgate/admin-password:/gateway/admin-password:ro
