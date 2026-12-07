@@ -1,5 +1,5 @@
 #!/bin/bash
-# Called by ./lab up after Docker and the provider uplink are restored.
+# Called by latch-lab up after Docker and the provider uplink are restored.
 source /home/stack/latch/guest/common.sh
 bash "$BASE/guest/restart-configure.sh"
 systemctl start latch-management.service

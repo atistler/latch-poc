@@ -6,16 +6,9 @@ apt-get update
 apt-get install -y git curl jq netcat-openbsd python3-venv \
     linux-modules-extra-"$(uname -r)"
 install -d -o stack -g stack /opt/stack
-# Migrate older labs: services now belong to Compose, never the guest.
-for unit in latch-controller latch-worker latch-proxy latch-bao; do
-    if [[ -f "/etc/systemd/system/$unit.service" ]]; then
-        systemctl disable --now "$unit"
-    fi
-done
-if ip netns list | awk '{print $1}' | grep -qx latch-worker; then
-    ovs-vsctl --if-exists del-port br-ex latch-prov
-    ip netns delete latch-worker
-    ip link delete latch-ctl 2>/dev/null || true
+# OpenBao now belongs to Compose rather than the guest.
+if [[ -f /etc/systemd/system/latch-bao.service ]]; then
+    systemctl disable --now latch-bao
 fi
 if [[ ! -d /opt/stack/devstack/.git ]]; then
     sudo -u stack git clone --branch stable/2025.2 --depth 1 \
@@ -57,4 +50,4 @@ if [[ "${LAB_BACKEND:-legacy}" == lima ]]; then
     bash "$BASE/guest/restart-configure.sh"
 fi
 touch "$DATA/install-complete"
-echo 'Installation complete. Next on your laptop: ./lab provision'
+echo 'Installation complete. Next on your laptop: latch-lab provision'

@@ -30,7 +30,7 @@ class OpenStackContract(unittest.TestCase):
         self.forwardings = []
         self.rules = [{'id': RULE, 'direction': 'ingress', 'ethertype': 'IPv4', 'protocol': 'tcp',
                        'port_range_min': 22, 'port_range_max': 22,
-                       'remote_ip_prefix': '100.64.10.10/32', 'description': ''}]
+                       'remote_ip_prefix': '10.1.1.2/32', 'description': ''}]
         self.nova_server = {'id': INSTANCE, 'tenant_id': PROJECT, 'status': 'ACTIVE'}
         self.port = {'project_id': PROJECT, 'device_id': INSTANCE, 'port_security_enabled': True,
                      'security_groups': [GROUP], 'fixed_ips': [{'ip_address': self.server.internal_ip}]}
@@ -72,26 +72,30 @@ class OpenStackContract(unittest.TestCase):
                 'project_id': PROJECT, 'security_group_rules': self.rules}})
         if path == '/v2.0/security-group-rules' and method == 'POST':
             rule = json.loads(request.content)['security_group_rule']
-            rule['id'] = RULE
+            rule['id'] = (RULE if not any(r['id'] == RULE for r in self.rules)
+                          else '88888888-8888-4888-8888-888888888888')
             self.rules.append(rule)
             return httpx.Response(201, json={'security_group_rule': rule})
-        if path == '/v2.0/security-group-rules/' + RULE and method == 'DELETE':
-            self.rules = [r for r in self.rules if r['id'] != RULE]
+        if path.startswith('/v2.0/security-group-rules/') and method == 'DELETE':
+            identifier = path.rsplit('/', 1)[1]
+            self.rules = [r for r in self.rules if r['id'] != identifier]
             return httpx.Response(204)
         if path == '/v2.0/floatingips/' + FIP + '/port_forwardings':
             if method == 'GET':
                 return httpx.Response(200, json={'port_forwardings': self.forwardings})
             if method == 'POST':
                 forwarding = json.loads(request.content)['port_forwarding']
-                forwarding['id'] = FORWARDING
+                forwarding['id'] = (FORWARDING if not any(r['id'] == FORWARDING for r in self.forwardings)
+                                    else '99999999-9999-4999-8999-999999999999')
                 self.forwardings.append(forwarding)
                 if self.post_fail:
                     return httpx.Response(503, text='private-backend-details')
                 return httpx.Response(201, json={'port_forwarding': forwarding})
-        if path == '/v2.0/floatingips/' + FIP + '/port_forwardings/' + FORWARDING and method == 'DELETE':
+        if path.startswith('/v2.0/floatingips/' + FIP + '/port_forwardings/') and method == 'DELETE':
             if self.delete_fail:
                 return httpx.Response(503)
-            self.forwardings = [r for r in self.forwardings if r['id'] != FORWARDING]
+            identifier = path.rsplit('/', 1)[1]
+            self.forwardings = [r for r in self.forwardings if r['id'] != identifier]
             return httpx.Response(204)
         raise AssertionError('Unexpected request: ' + method + ' ' + str(request.url))
 
@@ -133,6 +137,12 @@ class OpenStackContract(unittest.TestCase):
             self.adapter.ensure(self.server)
         self.assertFalse(self.forwardings)
 
+    def test_obsolete_provider_source_is_rejected(self):
+        self.rules[0]['remote_ip_prefix'] = '100.64.10.10/32'
+        with self.assertRaisesRegex(AccessError, 'only the gateway'):
+            self.adapter.ensure(self.server)
+        self.assertFalse(self.forwardings)
+
     def test_gateway_rule_must_only_allow_tcp_22(self):
         self.rules[0]['port_range_min'] = 1
         self.rules[0]['port_range_max'] = 65535
@@ -143,7 +153,7 @@ class OpenStackContract(unittest.TestCase):
     def test_missing_sg_rule_created_and_only_owned_rule_removed(self):
         self.rules = []
         self.adapter.ensure(self.server)
-        self.assertEqual(self.rules[0]['remote_ip_prefix'], '100.64.10.10/32')
+        self.assertEqual(self.rules[0]['remote_ip_prefix'], '10.1.1.2/32')
         self.adapter.remove(self.server)
         self.assertFalse(self.rules)
         self.assertFalse(self.forwardings)
@@ -202,6 +212,105 @@ class OpenStackContract(unittest.TestCase):
         with self.assertRaisesRegex(AccessError, 'modified'):
             self.adapter.remove(self.server)
         self.assertEqual(len(self.forwardings), 1)
+
+    def rdp_path(self):
+        path = deepcopy(self.server)
+        path.internal_port = 3389
+        path.port = 33891
+        return path
+
+    def test_ssh_and_rdp_forwardings_and_owned_rules_coexist_and_cleanup_is_selective(self):
+        self.rules = []
+        rdp = self.rdp_path()
+        self.adapter.ensure(self.server)
+        self.adapter.ensure(rdp)
+        self.adapter.ensure(self.server)
+        self.adapter.ensure(rdp)
+        self.assertEqual({r['internal_port'] for r in self.forwardings}, {22, 3389})
+        self.assertEqual({r['description'] for r in self.forwardings},
+                         {'latch-server:' + INSTANCE, 'latch-server:' + INSTANCE + ':tcp:3389'})
+        self.assertEqual({(r['port_range_min'], r['port_range_max']) for r in self.rules},
+                         {(22, 22), (3389, 3389)})
+        self.adapter.remove(rdp)
+        self.assertEqual([r['internal_port'] for r in self.forwardings], [22])
+        self.assertEqual([r['port_range_min'] for r in self.rules], [22])
+        self.adapter.remove(self.server)
+        self.assertFalse(self.forwardings)
+        self.assertFalse(self.rules)
+
+    def test_ssh_cleanup_preserves_peer_rdp_rules_even_when_modified(self):
+        self.rules = []
+        rdp = self.rdp_path()
+        self.adapter.ensure(rdp)
+        self.adapter.ensure(self.server)
+        rdp_forwarding = next(r for r in self.forwardings if r['internal_port'] == 3389)
+        rdp_rule = next(r for r in self.rules if r['port_range_min'] == 3389)
+        rdp_forwarding['internal_port'] = 3390
+        rdp_rule['remote_ip_prefix'] = '192.0.2.1/32'
+        before_forwarding, before_rule = deepcopy(rdp_forwarding), deepcopy(rdp_rule)
+        self.adapter.remove(self.server)
+        self.assertEqual(self.forwardings, [before_forwarding])
+        self.assertEqual(self.rules, [before_rule])
+
+    def test_rdp_audits_only_requested_port_and_requires_exact_gateway_rule(self):
+        # A broad SSH rule is outside this RDP lease's authority.
+        self.rules[0]['remote_ip_prefix'] = '0.0.0.0/0'
+        self.adapter.ensure(self.rdp_path())
+        self.assertEqual(self.forwardings[0]['internal_port'], 3389)
+        self.assertEqual(self.rules[0]['port_range_min'], 22)
+
+    def test_broad_rdp_ingress_is_refused_before_forwarding_or_rule_creation(self):
+        for changes in ({'remote_ip_prefix': '0.0.0.0/0'},
+                        {'port_range_min': 3000, 'port_range_max': 4000},
+                        {'remote_group_id': GROUP},
+                        {'ethertype': 'IPv6'}, {'protocol': None}):
+            with self.subTest(changes=changes):
+                self.rules = [dict(id=RULE, direction='ingress', ethertype='IPv4', protocol='tcp',
+                                   port_range_min=3389, port_range_max=3389,
+                                   remote_ip_prefix='10.1.1.2/32', description='')]
+                self.rules[0].update(changes)
+                self.requests.clear()
+                with self.assertRaisesRegex(AccessError, 'only the gateway'):
+                    self.adapter.ensure(self.rdp_path())
+                self.assertFalse(self.forwardings)
+                self.assertFalse(any(r.method in ('POST', 'DELETE') and r.url.path != '/v3/auth/tokens'
+                                     for r in self.requests))
+
+    def test_rdp_modified_owned_forwarding_is_never_cleaned_up(self):
+        self.adapter.ensure(self.rdp_path())
+        self.forwardings[0]['internal_port'] = 22
+        before = deepcopy(self.forwardings)
+        with self.assertRaisesRegex(AccessError, 'modified'):
+            self.adapter.remove(self.rdp_path())
+        self.assertEqual(self.forwardings, before)
+
+    def test_rdp_modified_owned_security_rule_is_never_cleaned_up(self):
+        for changes in ({'port_range_min': 3388}, {'remote_ip_prefix': '0.0.0.0/0'},
+                        {'direction': 'egress'}):
+            with self.subTest(changes=changes):
+                self.rules = []
+                self.forwardings = []
+                self.adapter.ensure(self.rdp_path())
+                self.rules[0].update(changes)
+                before = deepcopy(self.rules)
+                with self.assertRaisesRegex(AccessError, 'modified'):
+                    self.adapter.remove(self.rdp_path())
+                self.assertEqual(self.rules, before)
+
+    def test_rdp_external_port_range_conflict_is_refused(self):
+        self.forwardings = [{'id': FORWARDING, 'protocol': 'tcp',
+                             'external_port_range': '33890:33900', 'description': 'another-service'}]
+        with self.assertRaisesRegex(AccessError, 'already owned'):
+            self.adapter.ensure(self.rdp_path())
+
+    def test_legacy_ssh_marker_is_never_adopted_or_deleted_for_rdp(self):
+        self.adapter.ensure(self.rdp_path())
+        self.forwardings[0]['description'] = 'latch-vm:' + INSTANCE
+        before = deepcopy(self.forwardings)
+        with self.assertRaisesRegex(AccessError, 'already owned'):
+            self.adapter.ensure(self.rdp_path())
+        self.adapter.remove(self.rdp_path())
+        self.assertEqual(self.forwardings, before)
 
     def test_authentication_redirect_does_not_follow_or_leak_secret(self):
         self.redirect_auth = True

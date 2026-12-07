@@ -1,4 +1,4 @@
-"""Optional network-device lab with a routed, isolated device-management subnet."""
+"""Network-device access with a routed, isolated device-management subnet."""
 import base64
 import json
 import os
@@ -10,7 +10,8 @@ import tempfile
 import device_integration as device
 import lima_backend as lima
 
-DEVICE = 'freertr'
+LAB_TARGET_ID = 'freertr'
+LAB_TARGET_HOST = 'freertr'
 HOST_KEY = '/var/lib/freertr/hostkey.pub'
 
 
@@ -18,8 +19,8 @@ def compose(args, options):
     return lima.compose_command(['--profile', 'device', '--profile', 'network', *args], options)
 
 
-def prepare(root, state):
-    directory = device.prepare(root, state)
+def prepare(root, state, *, migrate=True):
+    directory = device.prepare(root, state, migrate=migrate)
     path = directory / 'tacacs-secret'
     if path.is_symlink():
         raise RuntimeError('TACACS secret must be a private regular file')
@@ -53,27 +54,27 @@ def merge_inventory(root, state, public_key):
     except ValueError:
         raise RuntimeError('Invalid router host key') from None
     public_key = ' '.join(fields[:2])
-    path = prepare(root, state) / 'inventory.json'
-    config = json.loads(path.read_text())
-    roles = ['readonly', 'operator', 'admin']
-    device_config = {'host': DEVICE, 'port': 22, 'host_public_key': public_key,
-                     'roles': roles}
-    old_device = dict(device_config, roles=['readonly', 'operator'])
-    existing = config.setdefault('devices', {}).get(DEVICE)
-    if existing is not None and existing not in (device_config, old_device):
+    path = prepare(root, state, migrate=False) / 'inventory.json'
+    config = device.migrate_inventory(json.loads(path.read_text()))
+    access_roles = ['readonly', 'operator', 'admin']
+    target_definition = {'host': LAB_TARGET_HOST, 'port': 22, 'host_public_key': public_key,
+                         'access_roles': access_roles, 'target_type': 'network_device', 'transport': 'ssh'}
+    previous_target_definition = dict(target_definition, access_roles=['readonly', 'operator'])
+    existing = config.setdefault('targets', {}).get(LAB_TARGET_ID)
+    if existing is not None and existing not in (target_definition, previous_target_definition):
         raise RuntimeError('Existing freertr inventory differs; review it before replacing its host pin')
-    permissions = config.setdefault('permissions', {}).setdefault('lab-operator', {})
-    current_roles = permissions.get(DEVICE)
-    if current_roles is not None and current_roles not in (roles, old_device['roles']):
+    permissions = config.setdefault('permissions', {}).setdefault('role:Racker', {})
+    current_access_roles = permissions.get(LAB_TARGET_ID)
+    if current_access_roles is not None and current_access_roles not in (access_roles, previous_target_definition['access_roles']):
         raise RuntimeError('Existing freertr operator permissions differ; review before changing policy')
     # Expand only the exact generated two-role policy, never custom restrictions.
-    migrating = existing == old_device or current_roles == old_device['roles']
+    migrating = existing == previous_target_definition or current_access_roles == previous_target_definition['access_roles']
     if migrating:
         backup = path.with_name('inventory.before-admin.json')
         if not backup.exists():
             atomic_write(backup, path.read_text())
-    config['devices'][DEVICE] = device_config
-    permissions[DEVICE] = roles.copy()
+    config['targets'][LAB_TARGET_ID] = target_definition
+    permissions[LAB_TARGET_ID] = access_roles.copy()
     atomic_write(path, json.dumps(config, indent=2) + '\n')
 
 
@@ -107,7 +108,7 @@ def up(root, state, options):
     device.sync(root, state)
     subprocess.run(compose(['up', '-d', '--no-deps', '--force-recreate', '--wait',
                            '--wait-timeout', '120', 'device-api'], options), check=True, cwd=root)
-    print('Network lab ready: FreeRtr SSH, LDAP-backed TACACS+, pinned host key, readonly/operator/admin grants')
+    print('Network-device access ready: FreeRtr SSH, LDAP-backed TACACS+, pinned host key, readonly/operator/admin grants')
 
 
 def verify(root, state, options):

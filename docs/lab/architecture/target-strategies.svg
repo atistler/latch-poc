@@ -1,0 +1,227 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1290" viewBox="0 0 1800 1290" role="img" aria-labelledby="title desc">
+<title id="title">Latch — Target adapters and independent strategies</title><desc id="desc">Zero standing permissions is a primary goal · current account-name differences remain explicit</desc>
+<defs><linearGradient id="blueBand" x2="0" y2="1"><stop stop-color="#f4fbff"/><stop offset="1" stop-color="#eaf6ff"/></linearGradient><linearGradient id="purpleBand" x2="0" y2="1"><stop stop-color="#fbf9ff"/><stop offset="1" stop-color="#f0eaff"/></linearGradient><linearGradient id="greenBand" x2="0" y2="1"><stop stop-color="#f3fff9"/><stop offset="1" stop-color="#e8faf1"/></linearGradient>
+<filter id="shadow" x="-10%" y="-15%" width="120%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#102b63" flood-opacity="0.09"/></filter>
+<marker id="blueArrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L9 5L0 10Z" fill="#087ff5"/></marker>
+<marker id="orangeArrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L9 5L0 10Z" fill="#e85527"/></marker>
+<marker id="purpleArrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L9 5L0 10Z" fill="#8039d9"/></marker>
+</defs><rect width="1800" height="100%" fill="white"/>
+<text x="900" y="49" font-family="Arial, Helvetica, sans-serif" font-size="36" font-weight="700" fill="#102b63" text-anchor="middle">
+<tspan x="900" dy="0">Latch — Target adapters and independent strategies</tspan>
+</text>
+<text x="900" y="84" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="400" fill="#455b78" text-anchor="middle">
+<tspan x="900" dy="0">Zero standing permissions is a primary goal · current account-name differences remain explicit</tspan>
+</text>
+<rect x="18" y="112" width="1764" height="245" rx="12" fill="url(#blueBand)" stroke="#90caff" stroke-width="1.4"/>
+<circle cx="53" cy="152" r="19" fill="#102b63"/>
+<text x="53" y="159" font-family="Arial, Helvetica, sans-serif" font-size="23" font-weight="700" fill="white" text-anchor="middle">
+<tspan x="53" dy="0">1</tspan>
+</text>
+<text x="84" y="159" font-family="Arial, Helvetica, sans-serif" font-size="25" font-weight="700" fill="#102b63" text-anchor="start">
+<tspan x="84" dy="0">Select the target</tspan>
+</text>
+<text x="42" y="214" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="400" fill="#455b78" text-anchor="start">
+<tspan x="42" dy="0">Actor + grant</tspan>
+<tspan x="42" dy="27"></tspan>
+<tspan x="42" dy="27">Trusted inventory selects</tspan>
+<tspan x="42" dy="27">platform and capabilities.</tspan>
+<tspan x="42" dy="27">Persist intent first.</tspan>
+</text>
+<rect x="350" y="164" width="365" height="164" rx="12" fill="white" stroke="#102b63" stroke-width="1.4" filter="url(#shadow)"/>
+<rect x="365" y="180" width="34" height="34" rx="7" fill="#102b63" stroke="#102b63" stroke-width="1.4"/>
+<g transform="translate(365,180)" fill="white"><path d="M8 6h18v22H8Z" fill="none" stroke="white" stroke-width="2"/><path d="M11 12h12M11 18h12M11 24h7" fill="none" stroke="white" stroke-width="2"/></g>
+<text x="412" y="203" font-family="Arial, Helvetica, sans-serif" font-size="21" font-weight="700" fill="#102b63" text-anchor="start">
+<tspan x="412" dy="0">Linux adapter</tspan>
+</text>
+<text x="368" y="240" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="400" fill="#455b78" text-anchor="start">
+<tspan x="368" dy="0">VM or physical operating system.</tspan>
+<tspan x="368" dy="24">SSH; standard or admin per grant.</tspan>
+<tspan x="368" dy="24">Temporary actor-named local login.</tspan>
+<tspan x="368" dy="24">Shared account across matching leases.</tspan>
+</text>
+<rect x="830" y="164" width="430" height="164" rx="12" fill="white" stroke="#102b63" stroke-width="1.4" filter="url(#shadow)"/>
+<rect x="845" y="180" width="34" height="34" rx="7" fill="#102b63" stroke="#102b63" stroke-width="1.4"/>
+<g transform="translate(845,180)" fill="white"><path d="M8 6h18v22H8Z" fill="none" stroke="white" stroke-width="2"/><path d="M11 12h12M11 18h12M11 24h7" fill="none" stroke="white" stroke-width="2"/></g>
+<text x="892" y="203" font-family="Arial, Helvetica, sans-serif" font-size="21" font-weight="700" fill="#102b63" text-anchor="start">
+<tspan x="892" dy="0">Windows adapter</tspan>
+</text>
+<text x="848" y="240" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="400" fill="#455b78" text-anchor="start">
+<tspan x="848" dy="0">Local accounts; no domain controllers.</tspan>
+<tspan x="848" dy="24">SSH: temporary standard actor login.</tspan>
+<tspan x="848" dy="24">RDP: isolated temporary account per grant.</tspan>
+<tspan x="848" dy="24">Restricted latch helper / SYSTEM sweep.</tspan>
+</text>
+<rect x="1375" y="164" width="375" height="164" rx="12" fill="white" stroke="#102b63" stroke-width="1.4" filter="url(#shadow)"/>
+<rect x="1390" y="180" width="34" height="34" rx="7" fill="#102b63" stroke="#102b63" stroke-width="1.4"/>
+<g transform="translate(1390,180)" fill="white"><path d="M17 5v24M5 17h24m-5-5l5 5-5 5M12 10l5-5 5 5M10 12l-5 5 5 5M12 24l5 5 5-5" fill="none" stroke="white" stroke-width="2"/></g>
+<text x="1437" y="203" font-family="Arial, Helvetica, sans-serif" font-size="21" font-weight="700" fill="#102b63" text-anchor="start">
+<tspan x="1437" dy="0">Network-device adapter</tspan>
+</text>
+<text x="1393" y="240" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="400" fill="#455b78" text-anchor="start">
+<tspan x="1393" dy="0">SSH with pinned device host key.</tspan>
+<tspan x="1393" dy="24">Leased LDAP account and command role.</tspan>
+<tspan x="1393" dy="24">Device delegates AAA to TACACS+.</tspan>
+<tspan x="1393" dy="24">Current LDAP names are generated.</tspan>
+</text>
+<rect x="18" y="373" width="1764" height="300" rx="12" fill="url(#purpleBand)" stroke="#c3a3f1" stroke-width="1.4"/>
+<circle cx="53" cy="413" r="19" fill="#102b63"/>
+<text x="53" y="420" font-family="Arial, Helvetica, sans-serif" font-size="23" font-weight="700" fill="white" text-anchor="middle">
+<tspan x="53" dy="0">2</tspan>
+</text>
+<text x="84" y="420" font-family="Arial, Helvetica, sans-serif" font-size="25" font-weight="700" fill="#102b63" text-anchor="start">
+<tspan x="84" dy="0">Compose behavior</tspan>
+</text>
+<text x="42" y="475" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="400" fill="#455b78" text-anchor="start">
+<tspan x="42" dy="0">Separate responsibilities</tspan>
+<tspan x="42" dy="27"></tspan>
+<tspan x="42" dy="27">Transport is not a target</tspan>
+<tspan x="42" dy="27">or account category.</tspan>
+<tspan x="42" dy="27">Actor API identity remains</tspan>
+<tspan x="42" dy="27">a separate boundary.</tspan>
+</text>
+<rect x="350" y="434" width="365" height="207" rx="12" fill="white" stroke="#8039d9" stroke-width="1.4" filter="url(#shadow)"/>
+<rect x="365" y="450" width="34" height="34" rx="7" fill="#102b63" stroke="#102b63" stroke-width="1.4"/>
+<g transform="translate(365,450)" fill="white"><path d="M17 5L6 9v9c0 5 7 10 11 12 4-2 11-7 11-12V9Z" fill="none" stroke="white" stroke-width="2"/><path d="M11 17l4 4 8-9" fill="none" stroke="white" stroke-width="2.5"/></g>
+<text x="412" y="473" font-family="Arial, Helvetica, sans-serif" font-size="21" font-weight="700" fill="#102b63" text-anchor="start">
+<tspan x="412" dy="0">Transport</tspan>
+</text>
+<text x="368" y="510" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="400" fill="#455b78" text-anchor="start">
+<tspan x="368" dy="0">SSH: Linux, Windows and devices.</tspan>
+<tspan x="368" dy="24">Native RDP: Windows.</tspan>
+<tspan x="368" dy="24">Actor → gateway → target.</tspan>
+<tspan x="368" dy="24">Gateway verifies target identity.</tspan>
+<tspan x="368" dy="24">RDP requires verified TLS + NLA.</tspan>
+<tspan x="368" dy="24">No browser RDP.</tspan>
+</text>
+<rect x="830" y="434" width="430" height="207" rx="12" fill="white" stroke="#8039d9" stroke-width="1.4" filter="url(#shadow)"/>
+<rect x="845" y="450" width="34" height="34" rx="7" fill="#102b63" stroke="#102b63" stroke-width="1.4"/>
+<g transform="translate(845,450)" fill="white"><circle cx="12" cy="12" r="6" fill="none" stroke="white" stroke-width="3"/><path d="M16 16l11 11m-5-5l4-4m-1 7l4-4" fill="none" stroke="white" stroke-width="3"/></g>
+<text x="892" y="473" font-family="Arial, Helvetica, sans-serif" font-size="21" font-weight="700" fill="#102b63" text-anchor="start">
+<tspan x="892" dy="0">Authentication</tspan>
+</text>
+<text x="848" y="510" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="400" fill="#455b78" text-anchor="start">
+<tspan x="848" dy="0">authentication.py</tspan>
+<tspan x="848" dy="24">OS SSH: short-lived CA certificates.</tspan>
+<tspan x="848" dy="24">Device SSH: TACACS+-backed credential.</tspan>
+<tspan x="848" dy="24">RDP: temporary local-account password.</tspan>
+<tspan x="848" dy="24">Gateway credentials are separate.</tspan>
+<tspan x="848" dy="24">No TLS-name override; endpoint SAN match.</tspan>
+</text>
+<rect x="1375" y="434" width="375" height="207" rx="12" fill="white" stroke="#8039d9" stroke-width="1.4" filter="url(#shadow)"/>
+<rect x="1390" y="450" width="34" height="34" rx="7" fill="#102b63" stroke="#102b63" stroke-width="1.4"/>
+<g transform="translate(1390,450)" fill="white"><circle cx="17" cy="11" r="5"/><path d="M7 28v-5a10 10 0 0 1 20 0v5Z"/></g>
+<text x="1437" y="473" font-family="Arial, Helvetica, sans-serif" font-size="21" font-weight="700" fill="#102b63" text-anchor="start">
+<tspan x="1437" dy="0">Account management</tspan>
+</text>
+<text x="1393" y="510" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="400" fill="#455b78" text-anchor="start">
+<tspan x="1393" dy="0">account_strategies.py</tspan>
+<tspan x="1393" dy="24">Local: restricted platform helper.</tspan>
+<tspan x="1393" dy="24">LDAP: dynamic lease issuance / revoke.</tspan>
+<tspan x="1393" dy="24">management_ssh.py: shared pinned SSH.</tspan>
+<tspan x="1393" dy="24">Persistent management is not actor login.</tspan>
+<tspan x="1393" dy="24">Never expose target passwords.</tspan>
+</text>
+<rect x="18" y="689" width="1764" height="380" rx="12" fill="url(#greenBand)" stroke="#88d6b2" stroke-width="1.4"/>
+<circle cx="53" cy="729" r="19" fill="#102b63"/>
+<text x="53" y="736" font-family="Arial, Helvetica, sans-serif" font-size="23" font-weight="700" fill="white" text-anchor="middle">
+<tspan x="53" dy="0">3</tspan>
+</text>
+<text x="84" y="736" font-family="Arial, Helvetica, sans-serif" font-size="25" font-weight="700" fill="#102b63" text-anchor="start">
+<tspan x="84" dy="0">Prepare and release</tspan>
+</text>
+<text x="42" y="791" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="400" fill="#455b78" text-anchor="start">
+<tspan x="42" dy="0">network_access.py</tspan>
+<tspan x="42" dy="27"></tspan>
+<tspan x="42" dy="27">Validated NetworkPath.</tspan>
+<tspan x="42" dy="27">Reject unknown / mixed</tspan>
+<tspan x="42" dy="27">strategies before changes.</tspan>
+<tspan x="42" dy="27">No NSX implementation.</tspan>
+</text>
+<rect x="350" y="750" width="365" height="237" rx="12" fill="white" stroke="#102b63" stroke-width="1.4" filter="url(#shadow)"/>
+<rect x="365" y="766" width="34" height="34" rx="7" fill="#102b63" stroke="#102b63" stroke-width="1.4"/>
+<g transform="translate(365,766)" fill="white"><path d="M17 5v24M5 17h24m-5-5l5 5-5 5M12 10l5-5 5 5M10 12l-5 5 5 5M12 24l5 5 5-5" fill="none" stroke="white" stroke-width="2"/></g>
+<text x="412" y="789" font-family="Arial, Helvetica, sans-serif" font-size="21" font-weight="700" fill="#102b63" text-anchor="start">
+<tspan x="412" dy="0">Direct network</tspan>
+</text>
+<text x="368" y="826" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="400" fill="#455b78" text-anchor="start">
+<tspan x="368" dy="0">direct: preconfigured reachability.</tspan>
+<tspan x="368" dy="24">Linux / Windows VM or physical OS;</tspan>
+<tspan x="368" dy="24">network devices.</tspan>
+<tspan x="368" dy="24">No route or firewall mutation.</tspan>
+<tspan x="368" dy="24">Direct Linux: endpoint-derived identity.</tspan>
+<tspan x="368" dy="24">Explicit server_id keeps identity stable</tspan>
+<tspan x="368" dy="24">when its endpoint changes.</tspan>
+</text>
+<rect x="830" y="750" width="430" height="237" rx="12" fill="white" stroke="#102b63" stroke-width="1.4" filter="url(#shadow)"/>
+<rect x="845" y="766" width="34" height="34" rx="7" fill="#102b63" stroke="#102b63" stroke-width="1.4"/>
+<g transform="translate(845,766)" fill="white"><path d="M17 5v24M5 17h24m-5-5l5 5-5 5M12 10l5-5 5 5M10 12l-5 5 5 5M12 24l5 5 5-5" fill="none" stroke="white" stroke-width="2"/></g>
+<text x="892" y="789" font-family="Arial, Helvetica, sans-serif" font-size="21" font-weight="700" fill="#102b63" text-anchor="start">
+<tspan x="892" dy="0">Neutron DNAT</tspan>
+</text>
+<text x="848" y="826" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="400" fill="#455b78" text-anchor="start">
+<tspan x="848" dy="0">neutron_dnat: Linux or Windows.</tspan>
+<tspan x="848" dy="24">Validate trusted Nova / Neutron resources.</tspan>
+<tspan x="848" dy="24">Owned forwarding and gateway /32 rules.</tspan>
+<tspan x="848" dy="24">Typed path: external endpoint → TCP 22</tspan>
+<tspan x="848" dy="24">or Windows RDP TCP 3389.</tspan>
+<tspan x="848" dy="24">Windows RDP also retains SSH management.</tspan>
+<tspan x="848" dy="24">Existing snapshots preserve cleanup.</tspan>
+</text>
+<rect x="1375" y="750" width="375" height="237" rx="12" fill="white" stroke="#102b63" stroke-width="1.4" filter="url(#shadow)"/>
+<rect x="1390" y="766" width="34" height="34" rx="7" fill="#102b63" stroke="#102b63" stroke-width="1.4"/>
+<g transform="translate(1390,766)" fill="white"><circle cx="17" cy="17" r="11" fill="none" stroke="white" stroke-width="2"/><path d="M17 9v9l6 4" fill="none" stroke="white" stroke-width="2"/></g>
+<text x="1437" y="789" font-family="Arial, Helvetica, sans-serif" font-size="21" font-weight="700" fill="#102b63" text-anchor="start">
+<tspan x="1437" dy="0">Cleanup and recovery</tspan>
+</text>
+<text x="1393" y="826" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="400" fill="#455b78" text-anchor="start">
+<tspan x="1393" dy="0">Close gateway admission / sessions.</tspan>
+<tspan x="1393" dy="24">Release account leases; final login delete.</tspan>
+<tspan x="1393" dy="24">Windows RDP: log off then delete.</tspan>
+<tspan x="1393" dy="24">Release paths after account cleanup.</tspan>
+<tspan x="1393" dy="24">Keep shared paths while grants need them.</tspan>
+<tspan x="1393" dy="24">Retry cleanup_pending after recovery.</tspan>
+<tspan x="1393" dy="24">Windows sweep expires SSH / RDP leases.</tspan>
+</text>
+<rect x="18" y="1086" width="555" height="124" rx="12" fill="white" stroke="#102b63" stroke-width="1.4" filter="url(#shadow)"/>
+<rect x="33" y="1102" width="34" height="34" rx="7" fill="#102b63" stroke="#102b63" stroke-width="1.4"/>
+<g transform="translate(33,1102)" fill="white"><circle cx="17" cy="11" r="5"/><path d="M7 28v-5a10 10 0 0 1 20 0v5Z"/></g>
+<text x="80" y="1125" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="700" fill="#102b63" text-anchor="start">
+<tspan x="80" dy="0">Account naming goal</tspan>
+</text>
+<text x="36" y="1162" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="400" fill="#455b78" text-anchor="start">
+<tspan x="36" dy="0">Actor-named temporary accounts across all targets.</tspan>
+<tspan x="36" dy="24">Current Windows RDP / device names still differ.</tspan>
+</text>
+<rect x="591" y="1086" width="590" height="124" rx="12" fill="white" stroke="#102b63" stroke-width="1.4" filter="url(#shadow)"/>
+<rect x="606" y="1102" width="34" height="34" rx="7" fill="#102b63" stroke="#102b63" stroke-width="1.4"/>
+<g transform="translate(606,1102)" fill="white"><path d="M17 5L6 9v9c0 5 7 10 11 12 4-2 11-7 11-12V9Z" fill="none" stroke="white" stroke-width="2"/><path d="M11 17l4 4 8-9" fill="none" stroke="white" stroke-width="2.5"/></g>
+<text x="653" y="1125" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="700" fill="#102b63" text-anchor="start">
+<tspan x="653" dy="0">Independent target identity</tspan>
+</text>
+<text x="609" y="1162" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="400" fill="#455b78" text-anchor="start">
+<tspan x="609" dy="0">Inventory target_id is not an endpoint or login name.</tspan>
+<tspan x="609" dy="24">Trusted endpoint / pin changes still require review.</tspan>
+</text>
+<rect x="1199" y="1086" width="583" height="124" rx="12" fill="white" stroke="#e85527" stroke-width="1.4" filter="url(#shadow)"/>
+<rect x="1214" y="1102" width="34" height="34" rx="7" fill="#102b63" stroke="#102b63" stroke-width="1.4"/>
+<g transform="translate(1214,1102)" fill="white"><ellipse cx="17" cy="9" rx="11" ry="4"/><path d="M6 9v16c0 6 22 6 22 0V9M6 17c0 6 22 6 22 0" fill="none" stroke="white" stroke-width="2"/></g>
+<text x="1261" y="1125" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="700" fill="#102b63" text-anchor="start">
+<tspan x="1261" dy="0">Evidence limits</tspan>
+</text>
+<text x="1217" y="1162" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="400" fill="#455b78" text-anchor="start">
+<tspan x="1217" dy="0">Real Windows Server acceptance remains pending.</tspan>
+<tspan x="1217" dy="24">Direct support does not establish physical-target tests.</tspan>
+</text>
+<polyline points="180,1246 245,1246" fill="none" stroke="#e85527" stroke-width="2.4" marker-end="url(#orangeArrow)" stroke-dasharray="8 6"/>
+<text x="260" y="1251" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="400" fill="#102b63" text-anchor="start">
+<tspan x="260" dy="0">Control / grant lifecycle</tspan>
+</text>
+<polyline points="705,1246 770,1246" fill="none" stroke="#8039d9" stroke-width="2.4" marker-end="url(#purpleArrow)" stroke-dasharray="4 5"/>
+<text x="785" y="1251" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="400" fill="#102b63" text-anchor="start">
+<tspan x="785" dy="0">Trust / credentials / AAA</tspan>
+</text>
+<polyline points="1250,1246 1315,1246" fill="none" stroke="#087ff5" stroke-width="3" marker-end="url(#blueArrow)"/>
+<text x="1330" y="1251" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="400" fill="#102b63" text-anchor="start">
+<tspan x="1330" dy="0">SSH / RDP session traffic</tspan>
+</text>
+</svg>

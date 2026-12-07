@@ -8,7 +8,13 @@ DATA=/opt/latch
 mkdir -p "$DATA"
 export PATH=/opt/stack/data/venv/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
 FIP=100.64.10.120
-WORKER=100.64.10.10
+GATEWAY_SOURCE_IP=100.64.10.10
+if [[ -f "$BASE/config/backend.env" ]]; then
+    source "$BASE/config/backend.env"
+fi
+if [[ "${LAB_BACKEND:-legacy}" == lima ]]; then
+    GATEWAY_SOURCE_IP=10.1.1.2
+fi
 TENANT=192.168.20.15
 os_auth() {
     # DevStack openrc references optional variables; it is not nounset-safe.

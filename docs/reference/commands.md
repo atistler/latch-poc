@@ -1,83 +1,151 @@
 # Command reference
 
-Run `./lab --help` for the CLI syntax. Run commands from the repository root.
-The default backend is Lima; server grants and the optional device integration
-require it. The retained legacy backend keeps its earlier shared-path grant/revoke
-behavior. Lima refuses the old guest grant/revoke scripts; use the API-backed CLI.
+Use `latch --help` to see the five access commands. The separate `latch-lab`
+tool manages the local environment; [local lab commands](../lab/commands.md) cover installation, lifecycle,
+service maintenance and verification. See the [definitions](../definitions/README.md)
+for actor, target, transport, grant, session and subordinate account.
+
+## Installation
+
+From the repository root, install the package into a Python 3.10+ environment:
+
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install .
+latch --help
+latch-lab --help
+```
+
+The same package installs both entry points. Keep the checkout: both commands
+resolve its scripts, configuration and state when called from another directory.
+Set `LATCH_ROOT` to an absolute checkout path to select another checkout. Reinstall
+after updating installed entry points; this split adds `latch-lab`. The current
+access client still requires the configured Lima transport described below;
+separating the commands does not introduce a standalone remote deployment client.
+
+Grant commands require the internal `tok` utility and configured Racker
+credentials. Latch obtains an internal token for protected API calls; the APIs
+require the exact `Racker` role and validate through internal Identity. This
+includes grant inspection and revocation, plus the grant lookup performed before
+connecting. See [authentication](api.md#actor-authentication).
 
 | Task | Command |
 | --- | --- |
-| Check host prerequisites | `./lab doctor` |
-| Start or resume the Linux host and core services | `./lab up` |
-| Install OpenStack on a new host | `./lab install` |
-| Follow installation logs | `./lab logs` |
-| Inspect lab status | `./lab status` |
-| Provision tenant resources and deploy server grant coordination | `./lab provision` |
-| Verify real server access and certificate policy | `./lab verify` |
-| Open an Ubuntu tenant shell through Warpgate | `./server-connect --grant GRANT_UUID` |
-| Open the OpenStack host shell | `./lab ssh` |
-| List recorded gateway sessions | `./lab recordings` |
-| Create or revoke the default/current server grant | `./lab grant` / `./lab revoke` |
-| Stop services and the Linux host, retaining state | `./lab down` |
+| Request a target grant | `latch grant --target TARGET_ID --transport ssh --ttl 300` |
+| Inspect a grant | `latch grant-status --grant GRANT_UUID` |
+| Open a target session | `latch connect --grant GRANT_UUID` |
+| Revoke a grant | `latch revoke --grant GRANT_UUID` |
+| List gateway sessions | `latch sessions` |
 
-The [quick start](../getting-started.md#build-and-run) explains installation order and
-resource requirements. The [infrastructure overview](../architecture/infrastructure.md)
-explains network isolation and the separate host and tenant shells.
+`latch sessions` lists gateway session metadata, not grants or recording data.
+It currently uses the checkout's gateway administration credentials directly;
+it is not an actor-scoped grant API operation and does not use `tok`. View and
+replay recordings through the gateway administration interface.
 
-## Server grants
+## Target selection and options
 
-Server grants require the Lima backend and a completed `./lab provision`.
+An actor requests a grant for an OS or network-device target, transport, policy
+and expiry. An account is the subordinate login username. Trusted inventory
+selects the adapter.
+
+| Option | Applies to | Behavior |
+| --- | --- | --- |
+| `--target TARGET_ID` | `grant` | Required; selects an authorized target from trusted inventory. |
+| `--transport ssh\|rdp` | `grant` | Defaults to `ssh`; `rdp` requires a Windows target advertising it. |
+| `--ttl SECONDS` | `grant` | Lifetime from 1 to 300 seconds; default 300. Connecting does not renew it. |
+| `--access-role ROLE` | `grant` | Linux: `standard` (default) or `admin`. Device: `readonly` (default), `operator`, `admin`. Omit for Windows. |
+| `--grant GRANT_UUID` | `grant-status`, `connect`, `revoke` | Selects an existing grant owned by the authenticated actor. |
+
+Replace `TARGET_ID` and `GRANT_UUID` with actual identifiers. Target IDs need not
+equal infrastructure resource UUIDs. Grant issuance prints JSON containing
+`grant_id`, `target_id`, `target_type` and `transport`. No command lists all
+grants or renews a grant. The CLI records the internal adapter for each newly
+issued grant. For older grants it queries both services; only `404` means absent.
+An unavailable service, authentication failure or duplicate grant ID stops
+discovery.
+
+Connecting uses an existing grant and never creates one. Disconnecting closes
+that session and leaves the grant active until revocation or expiry. A grant can
+admit multiple sessions while valid. Inspect cleanup state after revoking:
+`cleanup_pending` means access may still be active, and expiry alone does not
+terminate an established SSH session. See the [access workflow](../guides/access-workflows.md#grant-state-and-cleanup).
+
+## Linux target grants
+
+Trusted inventory identifies these targets with `target_type: linux`. The current
+network strategies support OpenStack DNAT or explicitly preconfigured direct
+reachability to VMs/physical servers; grants provision actor-named temporary
+accounts. Choose standard shell access (no sudo) or full sudo with `--access-role
+admin`. A standard shell is not read-only. Native root/admin/ubuntu/latch logins
+are unavailable to actors. Direct strategy does not provision routes or firewall
+rules; bootstrap and endpoint trust are still required.
+
+```sh
+latch grant --target TARGET_ID --transport ssh --ttl 300
+latch grant --target TARGET_ID --transport ssh --access-role admin --ttl 120
+latch grant-status --grant GRANT_UUID
+latch connect --grant GRANT_UUID
+latch revoke --grant GRANT_UUID
+```
+
+Multiple target definitions may refer to one server. Revoking one grant preserves
+shared network resources while another effective grant still needs them. The
+[Linux target guide](../guides/server-access.md) explains certificates, trust and
+cleanup; the [API reference](api.md) describes HTTP contracts and ReDoc access.
+
+## Windows access
+
+```sh
+latch grant --target win-server-acceptance --transport ssh --ttl 300
+latch grant --target win-server-acceptance --transport rdp --ttl 300
+latch connect --grant GRANT_UUID
+latch revoke --grant GRANT_UUID
+```
+
+RDP connection preparation writes a password-free `.rdp` file and a separate
+owner-only credentials JSON file under `.state/lima/rdp/`. Enter that gateway
+password in the native client; the CLI prints the private file path, not the
+password. It launches an available client or leaves files for manual use. SSH
+command/TTY options are rejected for RDP. A missing native client leaves the grant
+active until revoke/expiry. Confirm revocation to remove the local credential
+file. See [Windows setup](../guides/windows-access.md) for TLS trust and limitations.
+
+## Network-device access
+
+Trusted inventory identifies these targets with `target_type: network_device`.
+The target's allowed access roles and the actor's policy must both permit the
+requested role.
 
 | Task | Command |
 | --- | --- |
-| Create a grant for the default inventory server | `./server-grant --ttl 300` |
-| Select an authorized server explicitly | `./server-grant --server SERVER_UUID --ttl 120` |
-| Inspect the current grant | `./server-status` |
-| Inspect a particular grant | `./server-status --grant GRANT_UUID` |
-| Connect using an existing grant | `./server-connect --grant GRANT_UUID` |
-| Revoke the current grant | `./server-revoke` |
-| Revoke a particular grant | `./server-revoke --grant GRANT_UUID` |
+| Request a read-only grant | `latch grant --target TARGET_ID --transport ssh --access-role readonly --ttl 300` |
+| Request operator access | `latch grant --target TARGET_ID --transport ssh --access-role operator --ttl 300` |
+| Request device administration | `latch grant --target TARGET_ID --transport ssh --access-role admin --ttl 300` |
+| Inspect a grant | `latch grant-status --grant GRANT_UUID` |
+| Open an interactive device session | `latch connect --grant GRANT_UUID` |
+| Revoke a device grant | `latch revoke --grant GRANT_UUID` |
 
-`server-grant` prints and remembers the grant ID. The lifetime is 1–300 seconds,
-with a 300-second default. `--server` can be omitted when inventory contains
-one authorized server. Request a grant first, then pass its ID to
-`server-connect --grant GRANT_UUID`; connecting never issues a grant.
-Disconnecting leaves the grant active until revoke or expiry. Status and revoke
-use the remembered grant when `--grant` is omitted. Revoking one grant leaves
-another grant's shared network path intact.
+Access-role names do not describe every permitted command. See the
+[network-device guide](../guides/device-access.md) for authorization and credential
+handling, and the [lab policy](../lab/network-device-lab.md#command-policy) for
+current command-level enforcement.
 
-The root commands delegate to `./lab server-grant`, `./lab server-connect`,
-`./lab server-status` and `./lab server-revoke` respectively. The OpenStack
-selection option `--instance` is retained as an alias for `--server`.
-Server terminology covers physical hosts and VMs; the implemented inventory
-adapter currently provisions OpenStack VMs. Physical-host inventory and network
-adapters are not implemented yet.
+## Current implementation constraints
 
-Neutron API acceptance of a forwarding rule does not guarantee the data path
-has converged immediately. The live harness probes gateway-to-server connectivity
-before attempting SSH; temporary convergence delay is separate from grant
-authorization.
+The current CLI's Linux target grants and network-device integration require a
+configured Lima deployment. Complete the [local setup](../lab/getting-started.md#build-and-run)
+and [provisioning](../lab/commands.md#lifecycle-and-service-commands) before using
+these commands. The legacy backend is retained for recovery and does not provide
+equivalent access workflows. Windows requires explicit target configuration and
+a reachable Windows Server; the acceptance template does not deploy a VM.
 
-A grant authorizes an `ubuntu` shell. Server [readonly/operator/admin policies](../design/server-roles.md) remain
-proposed and are not CLI options. The [access workflow](../guides/access-workflows.md#server-access)
-explains host-key checks, certificates and cleanup. HTTP contracts and the
-ReDoc endpoint are in the [API reference](api.md).
+## Removed command names
 
-## Network-device integration
-
-| Task | Command |
-| --- | --- |
-| Build and start freeRouter/TACACS+ and their LDAP foundation | `./lab network-up` |
-| Run real LDAP, SSH, command-policy and lifecycle acceptance | `./lab network-verify` |
-| Request a read-only grant | `./lab device-grant --device freertr --role readonly --ttl 300` |
-| Request configuration and save access | `./lab device-grant --device freertr --role operator --ttl 300` |
-| Request unrestricted device administration | `./lab device-grant --device freertr --role admin --ttl 300` |
-| Open an interactive device shell | `./lab device-connect --grant GRANT_UUID` |
-| Revoke a device grant | `./lab device-revoke --grant GRANT_UUID` |
-| Stop freeRouter, TACACS+ and the device-router | `./lab network-down` |
-
-Use the grant ID returned by `device-grant`. The
-[network-device guide](../guides/network-device-lab.md) defines the command
-role permissions, credential handling, persistent state and validation limits.
-`network-verify` temporarily stops and restores optional LDAP/TACACS+ services;
-it disrupts device access while testing failure behavior.
+Use `grant`, `grant-status`, `connect` and `revoke`; former resource-specific and
+account-centric access commands are removed. The former `recordings` command is
+now `latch sessions`. Lab lifecycle and service commands have moved to
+`latch-lab`; they are not aliases under `latch`. The former `ssh` management
+command is now `latch-lab host-shell`, which
+opens the lab management host rather than a target session; see
+[lab command migration](../lab/commands.md#removed-command-names).

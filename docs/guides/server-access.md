@@ -1,69 +1,100 @@
-# Server access
+# Linux target access
 
-Run commands from the repository root after completing [getting started](../getting-started.md).
-The implemented adapter supports OpenStack VMs. Physical-server adapters remain future work.
+Latch grants an **actor** temporary access to a **target** over a selected
+**transport**. A grant binds that actor, target, policy and expiry; it can authorize
+zero or multiple SSH **sessions** while valid. An account is the underlying OS
+login, separate from the actor and the grant. See the
+[definitions](../definitions/README.md).
 
-## Grants and revocation
+The Linux target adapter supports SSH to VMs or physical servers. Trusted
+`neutron_dnat` inventory coordinates OpenStack networking; explicit `direct`
+inventory uses preconfigured reachability without Nova/Neutron coordinates. New Linux grants use temporary actor-named local
+accounts, with `standard` (shell without sudo) or `admin` (full sudo) privileges.
+Strict Linux `readonly` and `operator` command catalogs remain deferred; the
+network-device roles with those names are separate policies.
 
-```sh
-./server-grant --ttl 300
-./server-status
-./server-connect --grant GRANT_UUID
-./server-revoke --grant GRANT_UUID
-```
+## Request and use a grant
 
-Replace `GRANT_UUID` with the ID printed by `server-grant`. Add
-`--server SERVER_UUID` when selecting among authorized inventory servers.
-`./lab grant` creates the default grant; `./lab revoke` revokes the current grant.
-Without `--grant`, `server-status` and `server-revoke` use that remembered current grant.
-`./server-connect` requires `--grant`; it never creates a grant. Disconnecting
-does not revoke it. Root commands also work as `./lab server-grant`,
-`./lab server-connect`, `./lab server-status` and `./lab server-revoke`.
-
-The API closes a revoked or expired grant's active sessions and removes its
-gateway admission. Disabled targets can remain until the final grant closes
-so another grant keeps its shared endpoint host-key pin. It releases its owned
-Neutron forwarding only after the
-last grant for that VM is cleaned up. Durable cleanup retries survive API
-restart; `cleanup_pending` means closure has not completed. Expiring membership
-blocks new gateway authorization, but active termination requires the API
-worker to run. Server readonly/operator/admin roles remain proposed; current server
-grants provide the existing `ubuntu` shell.
-
-See the [full server access workflow](access-workflows.md#server-access),
-[command reference](../reference/commands.md#server-grants) and
-[API reference with ReDoc access](../reference/api.md).
-
-## SSH certificates and target trust
-
-OpenBao 2.7.2 stores its Raft data and SSH CA in the Linux VM's `openbao` Docker volume. The laptop key authenticates to Warpgate, independently of the target VM. Warpgate requests a five-minute `ubuntu` certificate from OpenBao for its outbound SSH connection. The target authentication key stays at the gateway; the CA private key stays in OpenBao. Warpgate verifies the VM's SSH host key and records terminal sessions in persistent storage. The laptop key is `.state/lima/gateway_ed25519`; Latch creates a unique Warpgate user, role and SSH target for each server grant. View sessions and replay recordings in the HTTPS administration interface at `https://localhost:9200/@warpgate/admin` (local self-signed TLS).
+Your actor must be authorized for the target in trusted inventory. The current
+CLI obtains an internal Identity token through `tok`; protected API calls require
+the exact `Racker` role. Grant ownership comes from the validated Identity user
+ID, rather than a caller-supplied name. Applications and automation are part of
+the actor model, but separate authentication methods are not implemented.
 
 ```sh
-./lab recordings  # list recorded sessions; replay from the administration UI
+latch grant --target TARGET_ID --transport ssh --access-role standard --ttl 300
+latch grant-status --grant GRANT_UUID
+latch connect --grant GRANT_UUID
+latch revoke --grant GRANT_UUID
 ```
 
-The administration UI path is `/@warpgate/admin`; an HTTP 401 at `/` is expected.
+Replace `TARGET_ID` with an authorized target ID and `GRANT_UUID` with the
+`grant_id` returned by `grant`. A target ID selects trusted inventory; it is not
+an OS username or an infrastructure resource ID. Only the owning actor can
+inspect, connect with or revoke the grant.
 
-`./lab certificate` remains an operator inspection command for the separate restricted lab signing role. Its certificates are not how the laptop authenticates to Warpgate.
+The CLI defaults Linux grants to `standard`; request `--access-role admin` only
+when authorized for full administration. The API requires an explicit Linux
+access role. A validated Identity name supplies the initial account name;
+ownership follows the immutable actor ID. Protected names, collisions with
+another actor and existing unmanaged accounts are rejected.
 
-New Lima tenants receive platform configuration from Latch API through Nova DynamicJSON. Nova sends instance context to `POST /v1/vendor-data`; Latch reads OpenBao's public SSH CA endpoint without a signing token and returns cloud-config for CA trust, SSH policy and local NTP. Nova writes `openstack/latest/vendor_data2.json` into the config drive. No user data or CA private key is sent to the VM. Existing VMs retain their original config drive; provisioning does not replace them or refresh configuration on ordinary reboot. The [cutover and recovery procedure](vendor-data-cutover.md) describes a separately approved replacement while retaining the original VM and disk.
+The maximum lifetime is 300 seconds, measured from the start of issuance.
+Preparation time counts against it. Connecting does not create or extend a
+grant. Exiting a shell closes that session; the grant remains valid until
+revocation or expiry.
 
-The tenant has 1 GiB RAM and an 8 GB disk. Cloud-init installs `TrustedUserCAKeys` and disables authorized-key, password and keyboard-interactive login. The locked-password `latch-other` account exists only to test principal mismatch; the signing role allows only `ubuntu`.
+## Credentials and target trust
 
-Development credentials:
+The client authenticates to Warpgate with its SSH key. Warpgate opens a separate
+connection to the Linux target using its own key and a short-lived actor-account user
+certificate signed by OpenBao. The client receives no target private key, signing
+key or direct target credential. The target must already trust the SSH CA and
+have the Latch bootstrap policy installed. A locked local `latch` service account
+can invoke only the root-owned account helper through a forced SSH command;
+actors cannot use it for an interactive shell. Actor admission excludes native
+`root`, `admin` and `ubuntu` logins.
 
-| Service | Credentials |
-| --- | --- |
-| Warpgate, `https://localhost:9200/@warpgate/admin` | `admin`; generated password in `.state/lima/warpgate/admin-password` (Lima backend) |
-| OpenBao, `http://127.0.0.1:8200` | Userpass `latch` / `latch-local-only` |
-| OpenStack | Admin password `latch-openstack` |
+An SSH user certificate authorizes an account login; an SSH host key identifies
+the endpoint. The client checks the gateway's host-key pin, and Warpgate checks
+the target's independently trusted host-key pin. A mismatch blocks the connection.
+Grant requests cannot replace the trusted endpoint, host key or OS username.
 
-The operator signing role permits `ubuntu` certificates with a 15-minute maximum. The gateway uses a separate restricted signing identity/role for five-minute target certificates and session attribution. OpenBao signing permission and gateway target authorization are distinct controls.
+The response field `gateway_ssh_username` is Warpgate's `user:target` selector;
+it is distinct from the actor-named target account. The target checks the signed
+gateway identity against the exact live grant, so another grant for the same
+account does not make an expired grant usable. Warpgate records sessions.
+`latch sessions` lists gateway session metadata; recordings are separate objects
+available through the gateway's administration interface.
 
-**Local lab only:** OpenBao and Latch use HTTP on trusted local networks; Warpgate administration uses self-signed HTTPS. OpenBao automatically unseals using root-only recovery material in `/opt/latch/bao/init.json` in its persistent volume. This is local recovery convenience, not production secret custody. Certificate expiry prevents new logins; it does not terminate established sessions.
+## Expiry and cleanup
 
-## Related documentation
+Revocation or expiry closes the grant's gateway sessions and removes its
+permission to reconnect. Shared network access remains until no other effective
+grant needs that target's network path. Cleanup preserves the host-key trust
+needed by other grants.
 
-- [End-to-end access workflow](access-workflows.md#server-access).
-- [Proposed server roles](../design/server-roles.md), not implemented.
-- [Current validation status](../validation/status.md#server-access).
+Same-actor grants for the same physical target share an account when their
+privileges match, including grants through inventory aliases. A different
+privilege is rejected until all previous grants finish cleanup. The final grant
+disables the account, kills its remaining processes, removes managed sudo policy
+and deletes the login. Its home and files are retained; the username and UID stay
+reserved for the same actor. Administrator access can create root-level
+persistence beyond this account-cleanup boundary.
+
+Grant state survives service restart. `cleanup_pending` means cleanup is
+incomplete and access may still be active; confirm the state becomes `revoked`.
+The background worker retries unfinished cleanup. Certificate or gateway
+membership expiry alone does not terminate an established SSH session, so a
+service outage can delay active termination until recovery.
+
+Existing targets need explicit bootstrap cutover before accepting new temporary
+account grants. Updating vendor data or rebooting alone does not update an old
+config drive. Existing legacy grants retain their original cleanup snapshots.
+See the [vendor-data integration guide](vendor-data.md) for first-boot delivery
+and the boundary between bootstrap installation and per-grant account creation.
+
+See the [general access workflows](access-workflows.md),
+[Linux implementation and runbook](../lab/server-access.md),
+[command reference](../reference/commands.md#linux-target-grants) and
+[API authentication](../reference/api.md#actor-authentication).

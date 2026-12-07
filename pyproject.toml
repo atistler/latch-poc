@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "latch-poc"
+version = "0.1.0"
+description = "Time-bounded, recorded access to operating systems and network devices"
+requires-python = ">=3.10"
+
+[project.scripts]
+latch = "latch_cli:main"
+latch-lab = "latch_lab_cli:main"
+
+[tool.setuptools]
+py-modules = ["latch_cli", "latch_lab_cli"]

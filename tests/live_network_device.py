@@ -1,8 +1,8 @@
-"""Opt-in real network AAA checks. Run ./lab network-verify after network-up.
+"""Opt-in real network AAA checks. Run latch-lab network-verify after network-up.
 
 Exercises Warpgate SSH password injection into FreeRtr, LDAP/TACACS command
 policy, revoked identities, short grants and active-session expiry. Temporarily
-stops optional LDAP/TACACS services to prove authentication fails closed, and
+stops LDAP/TACACS services to prove authentication fails closed, and
 restarts them in finally blocks. No passwords or bearer tokens are printed.
 """
 import base64
@@ -20,7 +20,7 @@ from datetime import datetime, timezone
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 import device_integration as device
-import lab
+import cli as commands
 import network_integration as network
 
 
@@ -38,34 +38,38 @@ def forwarding_nat_rules(rules):
 
 class Harness:
     def __init__(self):
-        self.options = lab.settings()
-        self.api = lab.gateway_api()
+        self.options = commands.settings()
+        self.api = commands.gateway_api()
         self.grants = []
         self.evidence = []
         self.checks = []
         self.login_protection_cleanup = []
-        self.public_key = (lab.STATE / 'gateway_ed25519.pub').read_text().strip()
+        self.public_key = (commands.STATE / 'gateway_ed25519.pub').read_text().strip()
 
-    def issue(self, role='readonly', ttl=180):
-        grant = device.request(self.options, 'POST', '/v1/device-grants', {
-            'device_id': 'freertr', 'role': role, 'public_key': self.public_key, 'ttl_seconds': ttl})
+    def issue(self, access_role='readonly', ttl=180):
+        grant = device.request(self.options, 'POST', '/v1/grants', {
+            'target_id': 'freertr', 'transport': 'ssh', 'access_role': access_role, 'public_key': self.public_key, 'ttl_seconds': ttl})
+        if (grant['state'] != 'active' or grant['target_id'] != 'freertr'
+                or grant['target_type'] != 'network_device' or grant['transport'] != 'ssh'
+                or grant['access_role'] != access_role):
+            raise RuntimeError('Network device target adapter did not return the requested active target grant')
         self.grants.append(grant)
         return grant
 
     def revoke(self, grant):
-        return device.request(self.options, 'DELETE', '/v1/device-grants/' + grant['grant_id'])
+        return device.request(self.options, 'DELETE', '/v1/grants/' + grant['grant_id'])
 
     def command(self, grant):
         # The gateway key is already trusted by the existing foundation; never
         # accept a new host key merely to make this validation pass.
-        known = str(lab.STATE / 'warpgate_known_hosts').replace('"', '\\"')
-        return ['ssh', '-tt', '-p', str(self.options.get('LAB_WORKER_PORT', '9202')),
-                '-i', str(lab.STATE / 'gateway_ed25519'), '-o', 'IdentityAgent=none',
+        known = str(commands.STATE / 'warpgate_known_hosts').replace('"', '\\"')
+        return ['ssh', '-tt', '-p', str(self.options.get('LAB_GATEWAY_SSH_PORT', '9202')),
+                '-i', str(commands.STATE / 'gateway_ed25519'), '-o', 'IdentityAgent=none',
                 '-o', 'IdentitiesOnly=yes', '-o', 'PasswordAuthentication=no',
                 '-o', 'KbdInteractiveAuthentication=no', '-o', 'BatchMode=yes',
                 '-o', 'ConnectTimeout=15', '-o', 'StrictHostKeyChecking=yes',
                 '-o', 'HostKeyAlias=latch-warpgate', '-o', f'UserKnownHostsFile="{known}"',
-                grant['ssh_username'] + '@127.0.0.1']
+                grant['gateway_ssh_username'] + '@127.0.0.1']
 
     def shell(self, grant, commands, timeout=40):
         # Keep stdin open while the remote shell runs. communicate(input=...)
@@ -144,11 +148,11 @@ print(json.dumps(result))
         return json.loads(result.stdout)
 
     def target(self, grant):
-        name = grant['ssh_username'].split(':', 1)[0]
+        name = grant['gateway_ssh_username'].split(':', 1)[0]
         return next(t for t in self.api.request('GET', '/targets') if t['name'] == name)
 
     def sessions(self, grant, active=False):
-        name = grant['ssh_username'].split(':', 1)[0]
+        name = grant['gateway_ssh_username'].split(':', 1)[0]
         query = {'username': name, 'limit': 100}
         if active:
             query['active_only'] = 'true'
@@ -228,7 +232,7 @@ with urllib.request.urlopen(r,timeout=20) as response: response.read()
             for name, endpoint in item['NetworkSettings']['Networks'].items()}
             for item in json.loads(result.stdout)}
         expected = {
-            'warpgate': {'control': '10.1.1.2', 'management': '10.1.3.10', 'provider': '100.64.10.10'},
+            'warpgate': {'control': '10.1.1.2', 'management': '10.1.3.10'},
             'freertr': {'device_management': '10.1.4.20'},
             'tacacs': {'management': '10.1.3.21'},
             'device-router': {'management': '10.1.3.253', 'device_management': '10.1.4.1'},
@@ -282,15 +286,15 @@ with urllib.request.urlopen(r,timeout=20) as response: response.read()
         self.checks.append('separate device subnet, explicit routes, allowed SSH/TACACS and denied cross-network access without NAT')
         print('PASS: routed device subnet, gateway SSH, device TACACS+, default-deny forwarding and source preservation')
 
-    def roles(self):
-        for role in ('readonly', 'operator', 'admin'):
-            grant = self.issue(role)
+    def exercise_access_roles(self):
+        for access_role in ('readonly', 'operator', 'admin'):
+            grant = self.issue(access_role)
             _, output = self.shell(grant, ['show version', 'show running-config', 'exit'])
             marker = 'freeRouter' if 'freeRouter' in output else 'freeRtr v'
             if marker not in output or 'hostname latch-router' not in output or 'not authorized' in output:
-                raise RuntimeError(role + ' could not read version and running configuration')
+                raise RuntimeError(access_role + ' could not read version and running configuration')
             self.recording(grant, marker)
-            if role == 'readonly':
+            if access_role == 'readonly':
                 _, denied = self.shell(grant, ['configure terminal', 'write terminal', 'sleep 1',
                                                 'show version | redirect /tmp/latch-denied', 'exit'])
                 if denied.count('not authorized to execute that') != 4:
@@ -308,31 +312,47 @@ with urllib.request.urlopen(r,timeout=20) as response: response.read()
                 if 'latch-readonly-telnet-proof' not in connected or 'not authorized' in connected:
                     raise RuntimeError('Readonly telnet did not reach the real TCP listener')
             else:
-                description = 'latch-' + role + '-arbitrary-config'
+                description = 'latch-' + access_role + '-approved-description'
                 try:
                     _, configured = self.shell(grant, ['configure terminal', 'interface loopback99',
                         'description ' + description, 'end', 'show interfaces description', 'write memory', 'exit'])
                     if ('saving configuration' not in configured or '% success' not in configured
                             or 'not authorized' in configured or not re.search(r'loopback99[^\r\n]*' + description, configured)):
-                        raise RuntimeError(role + ' arbitrary configuration/save did not execute')
+                        raise RuntimeError(access_role + ' approved description change/save did not execute')
                 finally:
                     _, restored = self.shell(grant, ['configure terminal', 'interface loopback99',
                                                     'no description', 'end', 'write memory', 'exit'])
                     if 'not authorized' in restored or '% success' not in restored:
                         raise RuntimeError('Router configuration cleanup was denied')
                 _, privileged = self.shell(grant, ['sleep 1', 'exit'])
-                if role == 'operator' and 'not authorized to execute that' not in privileged:
+                if access_role == 'operator' and 'not authorized to execute that' not in privileged:
                     raise RuntimeError('Operator admin-only exec command was not denied')
-                if role == 'admin' and ('not authorized' in privileged or 'bad command' in privileged):
+                if access_role == 'admin' and ('not authorized' in privileged or 'bad command' in privileged):
                     raise RuntimeError('Admin unrestricted exec command was denied')
+                if access_role == 'operator':
+                    # Selecting existing security objects is enough to prove
+                    # denial without changing AAA if the policy regresses.
+                    global_commands = ['aaa tacacs central', 'server telnet ssh',
+                                       'hostname latch-router', 'do sleep 1',
+                                       'editor', 'show running-config']
+                    _, denied = self.shell(grant, ['configure terminal', *global_commands,
+                                                  'end', 'exit'])
+                    if denied.count('not authorized to configure that') != len(global_commands):
+                        raise RuntimeError('Operator security/configuration escape policy failed')
+                    scoped_commands = ['do sleep 1', 'editor', 'show running-config',
+                                       'vrf forwarding management']
+                    _, denied = self.shell(grant, ['configure terminal', 'interface loopback99',
+                                                  *scoped_commands, 'end', 'exit'])
+                    if denied.count('not authorized to configure that') != len(scoped_commands):
+                        raise RuntimeError('Operator interface scope/escape policy failed')
             self.revoke(grant)
             self.denied_login(grant)
-            self.checks.append(role + ': SSH injection, role permissions, recording, revoke')
-            print('PASS ' + role + ': real SSH, role permissions, recording and revoke')
+            self.checks.append(access_role + ': SSH injection, access role permissions, recording, revoke')
+            print('PASS ' + access_role + ': real SSH, access role permissions, recording and revoke')
 
     def run(self):
         self.routed_network()
-        self.roles()
+        self.exercise_access_roles()
         revoking = self.issue()
         process = subprocess.Popen(self.command(revoking), stdin=subprocess.PIPE,
                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
@@ -462,7 +482,7 @@ with urllib.request.urlopen(r,timeout=20) as response: response.read()
                 raise RuntimeError('Gateway still reports an active expired session')
             deadline = time.monotonic() + 15
             while True:
-                result = device.request(self.options, 'GET', '/v1/device-grants/' + expiring['grant_id'])
+                result = device.request(self.options, 'GET', '/v1/grants/' + expiring['grant_id'])
                 if result['state'] == 'revoked':
                     break
                 if time.monotonic() > deadline:
@@ -489,7 +509,7 @@ with urllib.request.urlopen(r,timeout=20) as response: response.read()
 
 def main():
     sys.stdout.reconfigure(line_buffering=True)
-    report = lab.STATE / 'network-verification.json'
+    report = commands.STATE / 'network-verification.json'
     report.unlink(missing_ok=True)
     harness = Harness()
     try:

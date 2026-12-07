@@ -4,7 +4,9 @@
 > acceptance at `2026-11-04T15:58:51Z`; this records that implementation stage.
 > Use the [current documentation](../../README.md) and
 > [validation status](../../validation/status.md) for deployed behavior and
-> current coverage. [Server roles](../../design/server-roles.md) remain proposed.
+> current coverage. Strict Linux readonly/operator catalogs remain proposed;
+> [server roles](../../design/server-roles.md) now also documents implemented
+> standard/admin actor accounts, which were absent from this historical design.
 
 ## Intent
 

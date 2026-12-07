@@ -10,6 +10,7 @@ from pathlib import Path
 import secrets
 import subprocess
 
+import lima_backend as lima
 from latch_common.warpgate import Api
 
 
@@ -46,40 +47,29 @@ def _upsert(api, path, data, *, key='name'):
 def bootstrap(api, state, *, role_id, secret_id, host, host_public_key, port=22,
               bao_address='http://openbao:8200', bao_mount='ssh-client-signer',
               bao_role='latch-warpgate', isolated=False):
-    """Reconcile just the lab user, access role, signer and SSH target."""
+    """Configure the signer and target pin for per-grant account access."""
+    if not isolated:
+        raise RuntimeError('Direct native-account access is disabled. Migrate to the Lima backend '
+                           'and explicitly configure temporary actor accounts before provisioning or connecting.')
     key_type, key_base64, *_ = host_public_key.strip().split()
     if not key_type.startswith(('ssh-', 'ecdsa-')):
         raise ValueError('Expected an OpenSSH host public key')
     base64.b64decode(key_base64, validate=True)
-    if not isolated:
-        role = next((r for r in api.request('GET', '/roles') if r['name'] == 'latch-vm-access'), None)
-        if role is None:
-            role = api.request('POST', '/roles', {'name': 'latch-vm-access', 'is_default': False})
-        user = next((u for u in api.request('GET', '/users') if u['username'] == USERNAME), None)
-        if user is None:
-            user = api.request('POST', '/users', {'username': USERNAME})
-        user_id = user['id']
-        keypath = f'/users/{user_id}/credentials/public-keys'
-        _upsert(api, keypath, {'label': 'latch-laptop',
-            'openssh_public_key': (Path(state) / 'gateway_ed25519.pub').read_text().strip()}, key='label')
-        api.request('POST', f'/users/{user_id}/roles/{role["id"]}', {})
+    allowed_paths = [f'{bao_mount}/sign/{bao_role}']
+    if isolated:
+        # Managed Linux accounts require a separate, latch-only signing role
+        # for the forced-command helper. Keep the allow-list exact; it must
+        # not expose arbitrary Bao paths to a gateway target definition.
+        allowed_paths.append(f'{bao_mount}/sign/latch-bootstrap')
     backend = _upsert(api, '/secret-backends', {
         'name': BACKEND, 'backend_type': 'openbao', 'address': bao_address,
         'namespace': None, 'tls_skip_verify': False,
-        'allowed_paths': [f'{bao_mount}/sign/{bao_role}'],
+        'allowed_paths': allowed_paths,
         'auth': {'method': 'AppRole', 'role_id': role_id, 'secret_id': secret_id, 'mount': 'approle'},
     })
     health = api.request('POST', f'/secret-backends/{backend["id"]}/health')
     if health and health.get('error'):
         raise RuntimeError('Warpgate OpenBao backend health check failed')
-    if not isolated:
-        target = _upsert(api, '/targets', {
-            'name': TARGET, 'description': 'OpenStack VM with OpenBao SSH certificates',
-            'require_approval': False, 'ticket_requests_disabled': True, 'ticket_require_approval': False,
-            'options': {'kind': 'Ssh', 'host': host, 'port': port, 'username': 'ubuntu',
-                        'allow_insecure_algos': False, 'auth': {'kind': 'Certificate',
-                        'backend': BACKEND, 'mount': bao_mount, 'role': bao_role}},
-        })
     # Refuse changed keys instead of silently trusting a rebuilt or impersonated VM.
     pinned = [k for k in api.request('GET', '/ssh/known-hosts')
               if k['host'] == host and k['port'] == port]
@@ -88,20 +78,17 @@ def bootstrap(api, state, *, role_id, secret_id, host, host_public_key, port=22,
     if not any(k['key_type'] == key_type and k['key_base64'] == key_base64 for k in pinned):
         api.request('POST', '/ssh/known-hosts', {'host': host, 'port': port,
                     'key_type': key_type, 'key_base64': key_base64})
-    if not isolated:
-        assigned = api.request('GET', f'/targets/{target["id"]}/roles')
-        if not any(r['id'] == role['id'] for r in assigned):
-            api.request('POST', f'/targets/{target["id"]}/roles/{role["id"]}')
     api.request('PUT', '/parameters', {'recordings_enable': True,
                 'ssh_host_key_verification': 'AutoReject', 'ssh_client_auth_publickey': True})
-    return {} if isolated else {'target_id': target['id'], 'user_id': user_id, 'role_id': role['id']}
+    return {}
 
 
 def ssh_command(state, settings, command=None, *, tty=False):
+    settings = lima.normalize_port_options(settings)
     state = Path(state)
     # Quote SSH config values, which OpenSSH parses again after argv processing.
     known_hosts = str(state / 'warpgate_known_hosts').replace('"', '\\"')
-    result = ['ssh', '-tt' if tty else '-T', '-p', str(settings.get('LAB_WORKER_PORT', '9202')),
+    result = ['ssh', '-tt' if tty else '-T', '-p', str(settings.get('LAB_GATEWAY_SSH_PORT', '9202')),
         '-i', str(state / 'gateway_ed25519'), '-o', 'IdentityAgent=none',
         '-o', 'IdentitiesOnly=yes', '-o', 'PasswordAuthentication=no',
         '-o', 'KbdInteractiveAuthentication=no', '-o', 'BatchMode=yes',

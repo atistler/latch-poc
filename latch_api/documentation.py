@@ -24,15 +24,6 @@ class ReadinessResponse(BaseModel):
     ssh_ca_fingerprint: str
 
 
-class DeviceGrantResponse(BaseModel):
-    grant_id: str
-    device_id: str
-    role: Literal['readonly', 'operator', 'admin']
-    state: Literal['creating', 'active', 'revoking', 'cleanup_pending', 'revoked']
-    expires_at: str = Field(description='UTC expiry timestamp in RFC 3339 format.')
-    ssh_username: str = Field(description='Warpgate user:target selector; not an SSH password.')
-
-
 def error_responses(**descriptions):
     """Explicit non-validation errors; FastAPI documents validation errors itself."""
     return {int(status): {'model': ErrorResponse, 'description': description}

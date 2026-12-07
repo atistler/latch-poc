@@ -1,4 +1,4 @@
-"""Short-lived, isolated device SSH grants; caller identity is supplied by the API.
+"""Short-lived network device target SSH grants; the API supplies the actor.
 
 The API adapter must authenticate before calling this module. Run one service
 process per SQLite database and call sweep at startup and periodically. Passwords
@@ -6,8 +6,7 @@ are absent from this service's database but are held in Warpgate's persistent
 database during each grant. Database journals/backups may retain revoked values.
 """
 from contextlib import contextmanager
-from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from dataclasses import asdict, dataclass, field
 import json
 import os
 from pathlib import Path
@@ -23,29 +22,42 @@ import urllib.parse
 import urllib.request
 import uuid
 
-from cryptography.hazmat.primitives import serialization
 
 
-class AccessError(Exception):
-    def __init__(self, message, status_code=503):
-        super().__init__(message)
-        self.status_code = status_code
+# Compatibility exports for callers of the original device module.
+from latch_api.access import (AccessError, TARGET_ID_PATTERN, canonical_target_snapshot,
+                              timestamp, validate_public_key, validate_target_id)
+from latch_api.account_strategies import LDAPAccountManagement
+from latch_api.network_access import DirectNetwork, NetworkPath
+from latch_api.authentication import TacacsSSH, ssh_options
+from latch_api.gateway import GatewayControl
 
 
 @dataclass(frozen=True)
-class Device:
+class NetworkDeviceTarget:
     host: str
     port: int
     host_public_key: str
-    roles: tuple = ('readonly', 'operator')
+    access_roles: tuple = ('readonly', 'operator')
+    target_type: str = 'network_device'
+    transport: str = 'ssh'
+    network_strategy: str = 'direct'
 
     def __post_init__(self):
+        if self.target_type != 'network_device' or self.transport != 'ssh':
+            raise ValueError('Network device targets require network_device and ssh')
+        if self.network_strategy != 'direct':
+            raise ValueError('Network device targets require direct networking')
         if not self.host or any(c.isspace() for c in self.host) or not 1 <= self.port <= 65535:
             raise ValueError('Invalid operator device endpoint')
         validate_public_key(self.host_public_key)
-        if not set(self.roles) <= {'readonly', 'operator', 'admin'}:
+        if not set(self.access_roles) <= {'readonly', 'operator', 'admin'}:
             raise ValueError('Unsupported device role')
-        object.__setattr__(self, 'roles', tuple(self.roles))
+        object.__setattr__(self, 'access_roles', tuple(self.access_roles))
+        self.network_path()
+
+    def network_path(self):
+        return NetworkPath(self.network_strategy, self.host, self.port)
 
 
 @dataclass(frozen=True)
@@ -56,27 +68,19 @@ class LDAPLease:
     ttl_seconds: int
 
 
-def validate_public_key(value):
-    if not isinstance(value, str) or len(value) > 16384 or '\n' in value or '\r' in value:
-        raise AccessError('A single OpenSSH public key is required', 422)
-    try:
-        serialization.load_ssh_public_key(value.encode())
-    except Exception:
-        # cryptography also raises UnsupportedAlgorithm for unsupported key types.
-        raise AccessError('Invalid OpenSSH public key', 422) from None
-    return value.strip()
-
-
-def timestamp(value):
-    return datetime.fromtimestamp(value, timezone.utc).isoformat().replace('+00:00', 'Z')
-
-
-class DeviceAccess:
+class DeviceTargetAccess:
     """Durable grant coordinator. Dependencies must raise on incomplete operations."""
-    def __init__(self, database_path, inventory, permissions, bao, gateway, clock=time.time):
+    def __init__(self, database_path, inventory, permissions, bao, gateway, clock=time.time,
+                 *, accounts=None, network=None):
+        for target_id in inventory:
+            validate_target_id(target_id)
         self.inventory = MappingProxyType(dict(inventory))
         self.permissions = {p: {d: frozenset(r) for d, r in ds.items()} for p, ds in permissions.items()}
         self.bao, self.gateway, self.clock = bao, gateway, clock
+        # Keep the original bao positional argument as an injection-compatible
+        # alias, while all lifecycle calls go through the account strategy.
+        self.accounts = accounts if accounts is not None else LDAPAccountManagement(bao)
+        self.network = network if network is not None else DirectNetwork()
         self.lock = threading.Lock()
         self.grant_locks = {}
         self.path = Path(database_path)
@@ -86,9 +90,37 @@ class DeviceAccess:
         os.fchmod(descriptor, 0o600)
         os.close(descriptor)
         with self._db() as db:
+            db.execute('BEGIN IMMEDIATE')
+            if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='grants'").fetchone():
+                columns = {row['name'] for row in db.execute('PRAGMA table_info(grants)')}
+                if 'principal' in columns:
+                    db.execute('ALTER TABLE grants RENAME COLUMN principal TO actor_id')
+                if 'device_id' in columns:
+                    db.execute('ALTER TABLE grants RENAME COLUMN device_id TO target_id')
+                if 'account_id' in columns:
+                    db.execute('ALTER TABLE grants RENAME COLUMN account_id TO target_id')
+                if 'role' in columns:
+                    db.execute('ALTER TABLE grants RENAME COLUMN role TO access_role')
+                if 'account_json' in columns:
+                    db.execute('ALTER TABLE grants RENAME COLUMN account_json TO target_json')
+                elif 'target_json' not in columns:
+                    db.execute('ALTER TABLE grants ADD COLUMN target_json TEXT')
+                if 'gateway_name' not in columns:
+                    db.execute('ALTER TABLE grants ADD COLUMN gateway_name TEXT')
+                for row in db.execute('SELECT id,target_id,target_json,gateway_name FROM grants').fetchall():
+                    target = inventory.get(row['target_id'])
+                    snapshot = json.loads(row['target_json']) if row['target_json'] else (
+                        asdict(target) if target else {})
+                    snapshot = canonical_target_snapshot(snapshot, 'network_device')
+                    snapshot.setdefault('network_strategy', 'direct')
+                    if snapshot['network_strategy'] != 'direct':
+                        raise ValueError('Unsupported device snapshot network strategy')
+                    db.execute('UPDATE grants SET target_json=?,gateway_name=? WHERE id=?',
+                               (json.dumps(snapshot), row['gateway_name'] or self._name(row['id']), row['id']))
             db.execute('''CREATE TABLE IF NOT EXISTS grants (
-                id TEXT PRIMARY KEY, principal TEXT NOT NULL, device_id TEXT NOT NULL,
-                role TEXT NOT NULL, expires REAL NOT NULL, state TEXT NOT NULL,
+                id TEXT PRIMARY KEY, actor_id TEXT NOT NULL, target_id TEXT NOT NULL,
+                access_role TEXT NOT NULL, target_json TEXT NOT NULL, gateway_name TEXT NOT NULL,
+                expires REAL NOT NULL, state TEXT NOT NULL,
                 lease_id TEXT, cleanup_attempts INTEGER NOT NULL DEFAULT 0)''')
 
     @contextmanager
@@ -123,29 +155,36 @@ class DeviceAccess:
         return 'latch-device-' + grant_id.replace('-', '')
 
     def _public(self, row):
-        name = self._name(row['id'])
-        return {'grant_id': row['id'], 'device_id': row['device_id'], 'role': row['role'],
+        name = row['gateway_name']
+        return {'grant_id': row['id'], 'target_id': row['target_id'], 'access_role': row['access_role'],
+                'target_type': 'network_device', 'transport': 'ssh',
                 'state': row['state'], 'expires_at': timestamp(row['expires']),
-                'ssh_username': name + ':' + name}
+                'gateway_ssh_username': name + ':' + name}
 
-    def issue(self, principal, device_id, role, public_key, ttl_seconds=300):
+    def issue(self, actor_id, target_id, access_role, public_key, ttl_seconds=300):
         grant_id = str(uuid.uuid4())
         with self._grant_lock(grant_id):
-            if role not in self.permissions.get(principal, {}).get(device_id, ()):
-                raise AccessError('Device access is not authorized', 403)
-            device = self.inventory.get(device_id)
-            if device is None or role not in device.roles:
-                raise AccessError('Device access is not authorized', 403)
+            # The API validates Racker membership; personal policy can narrow
+            # role defaults without collapsing distinct actors' grant ownership.
+            if access_role not in self.permissions.get(actor_id, self.permissions.get('role:Racker', {})).get(target_id, ()):
+                raise AccessError('Network device target access is not authorized', 403)
+            device = self.inventory.get(target_id)
+            if device is None or access_role not in device.access_roles:
+                raise AccessError('Network device target access is not authorized', 403)
             if type(ttl_seconds) is not int or not 1 <= ttl_seconds <= 300:
                 raise AccessError('TTL must be between 1 and 300 seconds', 422)
             public_key = validate_public_key(public_key)
             expires = self.clock() + ttl_seconds
             with self._db() as db:
-                db.execute('INSERT INTO grants(id,principal,device_id,role,expires,state) VALUES(?,?,?,?,?,?)',
-                           (grant_id, principal, device_id, role, expires, 'creating'))
+                db.execute('''INSERT INTO grants
+                    (id,actor_id,target_id,access_role,target_json,gateway_name,expires,state)
+                    VALUES(?,?,?,?,?,?,?,?)''',
+                           (grant_id, actor_id, target_id, access_role, json.dumps(asdict(device)),
+                            self._name(grant_id), expires, 'creating'))
             lease = None
             try:
-                lease = self.bao.issue(role)
+                self.network.ensure(device.network_path())
+                lease = self.accounts.issue(access_role)
                 # Persist before provisioning anything downstream so retries can revoke.
                 self._update(grant_id, lease_id=lease.lease_id)
                 if not lease.lease_id or not lease.username or not lease.password or not 1 <= lease.ttl_seconds <= 300:
@@ -165,29 +204,29 @@ class DeviceAccess:
                         self._update(grant_id, lease_id=lease.lease_id)
                     except Exception:
                         try:
-                            self.bao.revoke(lease.lease_id)
+                            self.accounts.revoke(lease.lease_id)
                         except Exception:
                             pass
                 self._cleanup(grant_id)
-                raise AccessError('Device access provisioning failed; cleanup scheduled') from None
+                raise AccessError('Network device target access provisioning failed; cleanup scheduled') from None
 
-    def get(self, principal, grant_id):
+    def get(self, actor_id, grant_id):
         with self._grant_lock(grant_id):
-            row = self._owned(principal, grant_id)
+            row = self._owned(actor_id, grant_id)
             if row['state'] == 'active' and row['expires'] <= self.clock():
                 self._cleanup(grant_id)
                 row = self._row(grant_id)
             return self._public(row)
 
-    def _owned(self, principal, grant_id):
+    def _owned(self, actor_id, grant_id):
         row = self._row(grant_id)
-        if row['principal'] != principal:
+        if row['actor_id'] != actor_id:
             raise AccessError('Grant not found', 404)
         return row
 
-    def revoke(self, principal, grant_id):
+    def revoke(self, actor_id, grant_id):
         with self._grant_lock(grant_id):
-            self._owned(principal, grant_id)
+            self._owned(actor_id, grant_id)
             self._cleanup(grant_id)
             return self._public(self._row(grant_id))
 
@@ -198,12 +237,23 @@ class DeviceAccess:
         self._update(grant_id, state='revoking', cleanup_attempts=row['cleanup_attempts'] + 1)
         failed = False
         try:
-            self.gateway.cleanup(self._name(grant_id))
+            self.gateway.cleanup(row['gateway_name'])
         except Exception:
             failed = True
         if row['lease_id']:
             try:
-                self.bao.revoke(row['lease_id'])
+                self.accounts.revoke(row['lease_id'])
+            except Exception:
+                failed = True
+        if not failed:
+            try:
+                snapshot = json.loads(row['target_json'])
+                if snapshot.get('network_strategy', 'direct') != 'direct':
+                    raise ValueError('Unsupported device snapshot network strategy')
+                # Pre-snapshot grants can lack an endpoint after inventory
+                # removal. Their direct networking never owned resources.
+                if 'host' in snapshot:
+                    self.network.remove(NetworkDeviceTarget(**snapshot).network_path())
             except Exception:
                 failed = True
         self._update(grant_id, state='cleanup_pending' if failed else 'revoked',
@@ -279,16 +329,13 @@ class OpenBaoLDAP:
         self._request('PUT', 'sys/leases/revoke', {'lease_id': lease_id})
 
 
-class WarpgateGateway:
+class WarpgateGateway(GatewayControl):
     """Adapter for latch_common.warpgate.Api (pinned TLS, admin cookie authentication).
 
     Uses unique deterministic names so cleanup recovers objects whose creation
     succeeded remotely but whose response was lost. Only this reserved namespace
     is eligible for cleanup. API client request calls must have a bounded timeout.
     """
-    def __init__(self, api):
-        self.api = api
-
     def provision(self, name, device, lease, public_key, expires_at):
         parameters = self.api.request('GET', '/parameters')
         if not parameters.get('recordings_enable') or parameters.get('ssh_host_key_verification') != 'AutoReject':
@@ -299,7 +346,7 @@ class WarpgateGateway:
         known = self.api.request('GET', '/ssh/known-hosts')
         matching = [k for k in known if k['host'] == device.host and k['port'] == device.port]
         if any(k['key_type'] != kind or k['key_base64'] != key for k in matching):
-            raise AccessError('Device host key conflicts with pinned gateway key')
+            raise AccessError('Network device target host key conflicts with the target key pinned in Warpgate')
         if not matching:
             self.api.request('POST', '/ssh/known-hosts', {'host': device.host, 'port': device.port,
                              'key_type': kind, 'key_base64': key})
@@ -310,9 +357,8 @@ class WarpgateGateway:
         target = self.api.request('POST', '/targets', {
             'name': name, 'description': 'Temporary Latch device grant', 'require_approval': False,
             'ticket_requests_disabled': True, 'ticket_require_approval': False,
-            'options': {'kind': 'Ssh', 'host': device.host, 'port': device.port,
-                        'username': lease.username, 'allow_insecure_algos': False,
-                        'auth': {'kind': 'Password', 'password': lease.password}}})
+            'options': ssh_options({'host': device.host, 'port': device.port}, lease.username,
+                                   TacacsSSH(lease.password))})
         self.api.request('POST', '/targets/' + target['id'] + '/roles/' + role['id'])
         self.api.request('POST', '/users/' + user['id'] + '/roles/' + role['id'], {'expires_at': expires_at})
 
@@ -346,10 +392,3 @@ class WarpgateGateway:
                 failed = True
         if failed:
             raise AccessError('Warpgate cleanup incomplete')
-
-    def _delete_or_close(self, method, path):
-        try:
-            self.api.request(method, path)
-        except (urllib.error.HTTPError, RuntimeError) as error:
-            if getattr(error, 'code', None) != 404 and not str(error).endswith('HTTP 404'):
-                raise

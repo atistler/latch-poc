@@ -1,6 +1,6 @@
 #!/bin/bash
 source /home/stack/latch/guest/common.sh
-[[ -f "$DATA/install-complete" ]] || { echo 'Run ./lab install first'; exit 1; }
+[[ -f "$DATA/install-complete" ]] || { echo 'Run latch-lab install first'; exit 1; }
 os_auth
 bash "$BASE/guest/time-configure.sh"
 bash "$BASE/guest/vendor-data-configure.sh"
@@ -25,7 +25,7 @@ fi
 if ! openstack security group show latch-ssh >/dev/null 2>&1; then
     openstack security group create latch-ssh
     openstack security group rule create latch-ssh --ingress --ethertype IPv4 \
-        --protocol tcp --dst-port 22 --remote-ip "$WORKER/32"
+        --protocol tcp --dst-port 22 --remote-ip "$GATEWAY_SOURCE_IP/32"
 fi
 if ! openstack flavor show latch-ubuntu >/dev/null 2>&1; then
     openstack flavor create latch-ubuntu --ram 1024 --disk 8 --vcpus 1

@@ -6,6 +6,7 @@ RUN pip install --no-cache-dir -r /app/latch_api/requirements.txt \
     && useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin latch
 COPY latch_api /app/latch_api
 COPY latch_common /app/latch_common
+COPY scripts/windows /app/scripts/windows
 USER 10001:10001
 EXPOSE 8300
 CMD ["uvicorn", "latch_api.app:app", "--host", "0.0.0.0", "--port", "8300", "--no-access-log"]

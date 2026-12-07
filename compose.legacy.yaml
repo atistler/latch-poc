@@ -42,8 +42,9 @@ services:
       provider:
         ipv4_address: 100.64.10.10
     ports:
-      - "127.0.0.1:${LAB_API_PORT:-9200}:8888"
-      - "127.0.0.1:${LAB_WORKER_PORT:-9202}:2222"
+      - "127.0.0.1:${LAB_GATEWAY_API_PORT:-${LAB_API_PORT:-9200}}:8888"
+      - "127.0.0.1:${LAB_GATEWAY_SSH_PORT:-${LAB_WORKER_PORT:-9202}}:2222"
+      - "127.0.0.1:${LAB_GATEWAY_RDP_PORT:-9203}:3389"
     volumes:
       - ./.state/warpgate:/config
       - warpgate:/data

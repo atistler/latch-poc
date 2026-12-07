@@ -1,7 +1,7 @@
 FROM ubuntu:24.04
 ARG TARGETARCH
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-    ca-certificates curl iproute2 netcat-openbsd libssl3t64 openssh-client python3 \
+    ca-certificates curl iproute2 netcat-openbsd libssl3t64 openssh-client python3 python3-yaml nginx-light \
     && rm -rf /var/lib/apt/lists/*
 # Pin the published binaries and their release asset SHA-256 digests. Both
 # architectures are built against Ubuntu 22.04 for glibc compatibility upstream.
@@ -17,4 +17,6 @@ RUN set -eu; version=0.30.2; \
     chmod 755 /usr/local/bin/warpgate; \
     warpgate --help >/dev/null
 COPY containers/warpgate.sh /usr/local/bin/start-warpgate
+COPY containers/warpgate_config.py /usr/local/bin/configure-warpgate
+COPY containers/warpgate-http.conf /etc/nginx/latch-gateway.conf
 ENTRYPOINT ["/bin/bash", "/usr/local/bin/start-warpgate"]
