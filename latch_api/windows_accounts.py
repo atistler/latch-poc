@@ -6,11 +6,15 @@ from latch_api.management_ssh import GatewayAccountManager
 
 class WindowsAccountManager(GatewayAccountManager):
     platform = 'Windows'
+    # Windows profile logoff and ownership checks can outlast the SSH deadline,
+    # particularly on emulated lab guests. Keep this below the API client limit.
+    operation_timeout = 90
 
     def _operate(self, operation, target, lease):
-        if lease.get('transport') == 'ssh':
+        transport = lease.get('transport')
+        if transport in {'ssh', 'rdp'}:
             lease = {key: value for key, value in lease.items() if key != 'transport'}
-            operation += '_ssh'
+            operation += '_' + transport
         return super()._operate(operation, target, lease)
 
     def _management_target(self, target):

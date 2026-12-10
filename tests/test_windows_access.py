@@ -126,12 +126,14 @@ class WindowsGrants(unittest.TestCase):
                              headers={'X-Auth-Token': 'private-token'})
         self.assertEqual(forged.status_code, 422)
 
-    def test_rdp_creates_independent_temporary_accounts_without_persisting_upstream_password(self):
-        grants = [self.access.issue('alice', 'win-server', transport='rdp') for _ in range(2)]
+    def test_rdp_shares_actor_account_and_keeps_upstream_password_out_of_database(self):
+        grants = [self.access.issue(Actor('alice', 'alice'), 'win-server', transport='rdp') for _ in range(2)]
         leases = [call.args[1] for call in self.accounts.ensure.call_args_list]
-        self.assertEqual(len(set(lease['username'] for lease in leases)), 2)
+        self.assertEqual(len(set(lease['username'] for lease in leases)), 1)
+        self.assertEqual(leases[0]['password'], leases[1]['password'])
         for grant, lease, admission in zip(grants, leases, self.gateway.provision.call_args_list):
-            self.assertEqual(lease['username'], 'lat_' + grant['grant_id'].replace('-', '')[:16])
+            self.assertEqual(lease['username'], 'alice')
+            self.assertEqual(lease['transport'], 'rdp')
             self.assertEqual(lease['expires_at'], 1300)
             self.assertNotEqual(lease['password'], self.access.credentials('alice', grant['grant_id'])['password'])
             self.assertEqual(admission.kwargs['upstream_password'], lease['password'])
@@ -146,10 +148,10 @@ class WindowsGrants(unittest.TestCase):
     def test_rdp_requires_account_helper_and_cleanup_retries_from_snapshot(self):
         self.access.accounts = None
         with self.assertRaises(AccessError):
-            self.access.issue('alice', 'win-server', transport='rdp')
+            self.access.issue(Actor('alice', 'alice'), 'win-server', transport='rdp')
         self.gateway.provision.assert_not_called()
         self.access.accounts = self.accounts
-        grant = self.access.issue('alice', 'win-server', transport='rdp')
+        grant = self.access.issue(Actor('alice', 'alice'), 'win-server', transport='rdp')
         self.accounts.release.side_effect = RuntimeError('secret-error')
         with self.assertLogs('uvicorn.error', level='WARNING'):
             self.assertEqual(self.access.revoke('alice', grant['grant_id'])['state'], 'cleanup_pending')
@@ -159,8 +161,36 @@ class WindowsGrants(unittest.TestCase):
         self.assertEqual(self.access.get('alice', grant['grant_id'])['state'], 'revoked')
         self.assertEqual(self.accounts.release.call_count, 2)
 
+    def test_rdp_username_mapping_and_password_survive_restart_and_ssh_peers_then_rotate(self):
+        actor = Actor('immutable-alice', 'Alice Smith')
+        ssh = self.access.issue(actor, 'win-server', self.key)
+        first = self.access.issue(actor, 'win-server', transport='rdp')
+        password = self.accounts.ensure.call_args.args[1]['password']
+        path = self.access._actor_password_path(self.target, actor.actor_id)
+        self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+        self.access.revoke(actor.actor_id, first['grant_id'])
+        self.assertTrue(path.exists())
+        self.access = self.coordinator()
+        second = self.access.issue(Actor(actor.actor_id, 'Changed Name'), 'win-server', transport='rdp')
+        lease = self.accounts.ensure.call_args.args[1]
+        self.assertEqual((lease['username'], lease['password']), ('alice-smith', password))
+        self.access.revoke(actor.actor_id, ssh['grant_id'])
+        self.assertTrue(path.exists())
+        self.access.revoke(actor.actor_id, second['grant_id'])
+        self.assertFalse(path.exists())
+        self.access.issue(actor, 'win-server', transport='rdp')
+        self.assertNotEqual(self.accounts.ensure.call_args.args[1]['password'], password)
+
+    def test_rdp_rejects_unvalidated_or_colliding_actor_names(self):
+        for actor in ('alice', Actor('a', 'Administrator')):
+            with self.subTest(actor=actor), self.assertRaises(AccessError):
+                self.access.issue(actor, 'win-server', transport='rdp')
+        self.access.issue(Actor('first', 'Alice'), 'win-server', transport='rdp')
+        with self.assertRaises(AccessError):
+            self.access.issue(Actor('second', 'ALICE'), 'win-server', self.key)
+
     def test_failed_gateway_cleanup_does_not_release_account(self):
-        grant = self.access.issue('alice', 'win-server', transport='rdp')
+        grant = self.access.issue(Actor('alice', 'alice'), 'win-server', transport='rdp')
         self.gateway.cleanup.side_effect = RuntimeError('offline')
         with self.assertLogs('uvicorn.error', level='WARNING'):
             self.access.revoke('alice', grant['grant_id'])
@@ -172,7 +202,7 @@ class WindowsGrants(unittest.TestCase):
 
     def test_same_target_supports_independent_ssh_and_rdp_admissions(self):
         ssh = self.issue()
-        rdp = self.access.issue('alice', 'win-server', transport='rdp')
+        rdp = self.access.issue(Actor('alice', 'alice'), 'win-server', transport='rdp')
         self.assertEqual((ssh['target_type'], ssh['transport']), ('windows', 'ssh'))
         self.assertEqual((rdp['target_id'], rdp['transport']), ('win-server', 'rdp'))
         self.assertIn('gateway_ssh_username', ssh)
@@ -184,7 +214,7 @@ class WindowsGrants(unittest.TestCase):
         self.assertEqual(self.access.get('alice', rdp['grant_id'])['state'], 'active')
 
     def test_credentials_are_owner_only_active_rdp_and_absent_from_status_and_snapshots(self):
-        grant = self.access.issue('alice', 'win-server', transport='rdp')
+        grant = self.access.issue(Actor('alice', 'alice'), 'win-server', transport='rdp')
         credentials = self.access.credentials('alice', grant['grant_id'])
         self.assertEqual(credentials['gateway_username'], grant['gateway_username'])
         self.assertGreaterEqual(len(credentials['password']), 32)
@@ -240,7 +270,7 @@ class WindowsGrants(unittest.TestCase):
         self.assertEqual(error.exception.status_code, 403)
 
     def test_cleanup_failure_survives_restart_without_current_inventory_or_secret(self):
-        grant = self.access.issue('alice', 'win-server', transport='rdp')
+        grant = self.access.issue(Actor('alice', 'alice'), 'win-server', transport='rdp')
         self.gateway.cleanup.side_effect = RuntimeError('PRIVATE-UPSTREAM-BODY')
         with self.assertLogs('uvicorn.error', level='WARNING') as logs:
             self.assertEqual(self.access.revoke('alice', grant['grant_id'])['state'], 'cleanup_pending')
@@ -269,7 +299,7 @@ class WindowsGrants(unittest.TestCase):
         self.assertEqual(self.access.get('alice', grant['grant_id'])['state'], 'revoked')
 
     def test_expired_credentials_close_admission_before_refusing_delivery(self):
-        grant = self.access.issue('alice', 'win-server', transport='rdp', ttl_seconds=1)
+        grant = self.access.issue(Actor('alice', 'alice'), 'win-server', transport='rdp', ttl_seconds=1)
         self.now += 1
         with self.assertRaises(AccessError):
             self.access.credentials('alice', grant['grant_id'])
@@ -277,7 +307,7 @@ class WindowsGrants(unittest.TestCase):
         self.assertEqual(self.access.get('alice', grant['grant_id'])['state'], 'revoked')
 
     def test_credential_read_crossing_expiry_does_not_release_a_password(self):
-        grant = self.access.issue('alice', 'win-server', transport='rdp', ttl_seconds=1)
+        grant = self.access.issue(Actor('alice', 'alice'), 'win-server', transport='rdp', ttl_seconds=1)
         def late_read(path):
             self.now += 2
             return 'private-viewer-password'
@@ -289,7 +319,7 @@ class WindowsGrants(unittest.TestCase):
     def test_gateway_failure_compensates_and_does_not_expose_its_private_error(self):
         self.gateway.provision.side_effect = RuntimeError('PRIVATE-TARGET-PASSWORD')
         with self.assertRaises(AccessError) as error:
-            self.access.issue('alice', 'win-server', transport='rdp')
+            self.access.issue(Actor('alice', 'alice'), 'win-server', transport='rdp')
         self.assertNotIn('PRIVATE-TARGET-PASSWORD', str(error.exception))
         self.assertEqual(list(self.access.credential_directory.iterdir()), [])
         self.assertEqual(self.access.sweep(), 0)
@@ -392,10 +422,10 @@ class WindowsGatewayTests(unittest.TestCase):
     def test_native_rdp_uses_verified_tls_nla_and_distinct_gateway_password(self):
         api, calls = self.fake_api()
         WindowsGateway(api).provision('latch-windows-' + 'a' * 32, self.target, 'rdp', None,
-                                      '2030-01-01T00:00:00Z', gateway_password='Viewer-Password!9', upstream_username='lat_' + 'a'*16, upstream_password='Temporary-Upstream-Private!7')
+                                      '2030-01-01T00:00:00Z', gateway_password='Viewer-Password!9', upstream_username='latch_access', upstream_password='Temporary-Upstream-Private!7')
         options = next(data['options'] for method, path, data in calls if method == 'POST' and path == '/targets')
         self.assertEqual(options, {'kind': 'Rdp', 'host': 'win.example.test', 'port': 3389,
-                                  'username': 'lat_' + 'a'*16, 'domain': None, 'kdc_url': None,
+                                  'username': 'latch_access', 'domain': None, 'kdc_url': None,
                                   'verify_tls': True, 'tls_security': 'Tls12', 'compression': 'remotefx', 'interactive_logon': False,
                                   'auth': {'kind': 'Password', 'password': 'Temporary-Upstream-Private!7'}})
         viewer = next(data for method, path, data in calls if path.endswith('/credentials/passwords'))
@@ -511,11 +541,11 @@ class WindowsBootstrapValidation(unittest.TestCase):
 
     def test_firewall_port_filter_detects_ranges_and_transport(self):
         cases = [
-            ('TCP', ['20-30'], True), ('6', ['3000-4000'], True),
+            ('TCP', ['20-30'], True), ('6', ['3000-4000'], False),
             ('Any', ['1-65535'], True), ('256', ['22-22'], True),
-            ('TCP', ['3389-3390'], True), ('TCP', ['3000-3389'], True),
-            ('TCP', ['80, 20-30'], True), ('TCP', ['80', '3000-4000'], True),
-            ('TCP', ['any'], True), ('TCP', ['22'], True), ('TCP', ['3389'], True),
+            ('TCP', ['3389-3390'], False), ('TCP', ['3000-3389'], False),
+            ('TCP', ['80, 20-30'], True), ('TCP', ['80', '3000-4000'], False),
+            ('TCP', ['any'], True), ('TCP', ['22'], True), ('TCP', ['3389'], False),
             ('TCP', ['1-21', '23-3388', '3390-65535'], False),
             ('TCP', ['80', '443'], False), ('UDP', ['20-30', '3000-4000', 'Any'], False),
             ('17', ['22', '3389'], False),
@@ -539,7 +569,7 @@ class WindowsBootstrapValidation(unittest.TestCase):
         }
         Assert-LatchFirewallRules
         '''
-        for name, port, allowed in (('Other-SSH', '20-30', False), ('Other-RDP', '3000-4000', False),
+        for name, port, allowed in (('Other-SSH', '20-30', False), ('Other-RDP', '3000-4000', True),
                                     ('Other-Web', '80-443', True), ('Latch-Windows-SSH', '22', True),
                                     ('Latch-Windows-RDP', '3389', True)):
             with self.subTest(name=name, port=port):

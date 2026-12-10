@@ -121,8 +121,10 @@ for results and limits.
 The [vendor-data guide](../guides/vendor-data.md) documents the Windows launch-time
 user-data renderer and stock ConfigDriveService/elevated UserDataPlugin.
 CA-only SSH requires public CA trust; no fixed target password is preseeded.
-Optional trusted CLI RDP PFX delivery contains TLS private material and needs
-protected launch artifacts. Windows uses config-drive user_data, including
+RDP service, NLA/TLS, certificate binding and firewall policy are preconfigured
+by the target operator; bootstrap validates local readiness read-only. API and
+CLI payloads contain public configuration only; no PFX delivery is supported.
+Windows uses config-drive user_data, including
 Nova-backed Ironic nodes without HTTP metadata; stock Windows does not consume
 the API's vendor_data2.json envelope.
 Verify a fresh bootstrap marker and `-ValidateOnly`, not just user-data DONE. Offline tests execute the PowerShell
@@ -139,10 +141,11 @@ explicitly preconfigured reachability does not test that adapter path.
 
 - [Kubernetes TTY browser replay](reports/2026-12-10-kubernetes-replay.md): 61 browser checks across four retained exec/attach recordings; playback, resize/seek restoration and per-grant session attribution.
 - [Kubernetes interactive TTY exec and attach](reports/2026-12-09-kubernetes-tty.md): remote terminal allocation/resize, Ctrl-C, persisted terminal input/output and dimensions, active expiry/revocation and grant isolation.
+- [Windows SSH deployment — 2026-12-09](reports/2026-12-09-windows-ssh.md): real Identity, Windows Server first boot, pinned CA-only SSH, temporary standard actor, recording and completed cleanup; full RDP/lifecycle acceptance remains pending.
 - [Kubernetes exec, attach and port-forward](reports/2026-12-09-kubernetes-streaming.md): 71 live streaming checks, RBAC, audit/terminal recording and active expiry/revocation; port-forward payload recording is unsupported.
 - [Kubernetes API/CLI grants](reports/2026-12-09-kubernetes-grants.md): real-cluster acceptance through the test credential provider; Cloud Environments remains deferred.
-- [Warpgate 0.31.1 and Kubernetes target POC — 2026-12-08](reports/2026-12-08-warpgate-kubernetes-poc.md): 26 live Kubernetes checks, database migration, seven gateway integration tests and the 474-test unit suite; Latch Kubernetes grant integration remains future work.
 
+- [Warpgate 0.31.1 and Kubernetes target POC — 2026-12-08](reports/2026-12-08-warpgate-kubernetes-poc.md): 26 live Kubernetes checks, database migration, seven gateway integration tests and the 474-test unit suite; Latch Kubernetes grant integration remains future work.
 - [Project checkpoint — 2026-12-07](reports/2026-12-07-project-checkpoint.md): full offline suite and documentation checks passed; production durability decisions are documented requirements, and live acceptance limits remain explicit.
 - [CLI separation and live acceptance — 2026-12-05](reports/2026-12-05-cli-and-live-acceptance.md): both installed commands and offline checks passed; fresh Linux config-drive boot verified; Identity and Windows acceptance remain incomplete.
 - [Documentation audit — 2026-12-04](reports/2026-12-04-documentation-audit.md): repository-wide documentation checks, confirmed corrections and remaining limits; not live acceptance.

@@ -56,7 +56,7 @@
       "tags":
         - "Vendor data"
       "summary": "Render Nova platform vendor data"
-      "description": "Nova supplies instance context. The response is a JSON string containing Linux cloud-config or marked Windows PowerShell, not a JSON object. An operator image-ID map selects Windows policy. Stock Cloudbase-Init does not execute this vendor-data envelope; deliver the shared Windows renderer output as config-drive user data instead. No custom image plugin or guest HTTP metadata access is required. Tenant metadata cannot override platform policy. Windows actor credentials are created on demand; the config-drive renderer can securely deliver the RDP TLS certificate."
+      "description": "Nova supplies instance context. The response is a JSON string containing Linux cloud-config or marked Windows PowerShell, not a JSON object. An operator image-ID map selects Windows policy. Stock Cloudbase-Init does not execute this vendor-data envelope; deliver the shared Windows renderer output as config-drive user data instead. No custom image plugin or guest HTTP metadata access is required. Tenant metadata cannot override platform policy. Windows actor credentials are created on demand; RDP must already be enabled and configured on the target. Bootstrap validates local RDP readiness without changing its listener, certificate or firewall. API and config-drive payloads contain public configuration only."
       "operationId": "getVendorData"
       "requestBody":
         "content":

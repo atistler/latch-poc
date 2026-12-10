@@ -10,8 +10,8 @@ from uuid import UUID
 
 WINDOWS_VENDOR_HEADER = '#ps1_sysnative\n# latch-windows-vendor-data-v1\n'
 _FIELDS = {'account_name', 'ssh_ca_public_key', 'gateway_sources', 'management_sources',
-           'rdp_dns_name', 'rdp_certificate_thumbprint', 'ca_certificate_path'}
-_REQUIRED = _FIELDS - {'ca_certificate_path', 'account_name'}
+           'rdp_dns_name', 'rdp_certificate_thumbprint'}
+_REQUIRED = _FIELDS - {'account_name'}
 
 
 def validate_profile(profile):
@@ -55,11 +55,6 @@ def validate_profile(profile):
     if not isinstance(profile['rdp_certificate_thumbprint'], str) or not re.fullmatch(
             r'[A-Fa-f0-9]{40}', profile['rdp_certificate_thumbprint']):
         raise ValueError('Windows profile requires an installed RDP certificate thumbprint')
-    if 'ca_certificate_path' in profile and (not isinstance(profile['ca_certificate_path'], str)
-            or not re.fullmatch(r'C:\\ProgramData\\Latch\\[A-Za-z0-9._\\-]+\.(?:cer|crt)',
-                                profile['ca_certificate_path'], re.I)
-            or '..' in profile['ca_certificate_path']):
-        raise ValueError('Windows profile CA reference must be a guest-local public certificate')
     return profile
 
 
@@ -78,11 +73,10 @@ def validate_windows_profiles(profiles):
     return result
 
 
-def render_windows(profile, revision, *, rdp_certificate=None):
-    """Render stock Cloudbase user-data. API rendering never embeds private keys.
+def render_windows(profile, revision):
+    """Render public-only SSH bootstrap that validates externally configured RDP.
 
-    The optional certificate delivery bundle is used only by the operator CLI;
-    that output and its config drive contain TLS private material and are secrets.
+    RDP listener setup, certificates, private keys and trust are prerequisites.
     Local OS account passwords are generated on Windows and never delivered.
     """
     profile = validate_profile(profile)
@@ -94,7 +88,6 @@ def render_windows(profile, revision, *, rdp_certificate=None):
     bootstrap = packed('bootstrap.ps1')
     helper = packed('accounts.ps1')
     encoded_profile = base64.b64encode(json.dumps(profile).encode()).decode('ascii')
-    certificate = base64.b64encode(json.dumps(rdp_certificate).encode()).decode('ascii') if rdp_certificate else ''
     return WINDOWS_VENDOR_HEADER + r'''$ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 function Expand-LatchScript {
@@ -116,13 +109,7 @@ try {
     $ManagementSources = @($profile.management_sources)
     $RdpDnsName = [string]$profile.rdp_dns_name
     $RdpCertificateThumbprint = [string]$profile.rdp_certificate_thumbprint
-    $CaCertificatePath = [string]$profile.ca_certificate_path
     $ValidateOnly = $false
-    if ('__CERTIFICATE__') {
-        $delivery = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('__CERTIFICATE__')) | ConvertFrom-Json
-        Install-LatchRdpCertificate -Delivery $delivery -Thumbprint $RdpCertificateThumbprint
-        $delivery=$null
-    }
     Invoke-LatchWindowsBootstrap | Out-Null
     $markerPath = Join-Path $env:ProgramData 'Latch\bootstrap.json'
     if (Test-Path -LiteralPath $markerPath) { Assert-LatchProtectedPath $markerPath; Remove-Item -LiteralPath $markerPath -Force }
@@ -132,4 +119,4 @@ try {
     [Console]::Error.WriteLine('Windows user-data bootstrap failed; inspect prerequisites and target console.')
     exit 1
 }
-'''.replace('__BOOTSTRAP__', bootstrap).replace('__HELPER__', helper).replace('__PROFILE__', encoded_profile).replace('__REVISION__', revision).replace('__CERTIFICATE__', certificate)
+'''.replace('__BOOTSTRAP__', bootstrap).replace('__HELPER__', helper).replace('__PROFILE__', encoded_profile).replace('__REVISION__', revision)

@@ -250,9 +250,10 @@ The vendor-data service reads `LATCH_WINDOWS_PROFILES_FILE`; Compose mounts
 Windows image selection. Copy the adjacent example and replace all values. This
 map is separate from OS access inventory: it binds trusted Nova image UUIDs to
 first-boot policy containing the public SSH CA and trusted source/TLS settings.
-No account password is preseeded. The renderer CLI can optionally package a trusted
-RDP PFX, passphrase and public CA into protected config-drive user data; otherwise
-the matching target certificate/private key must already be installed. The API
-vendor-data response contains no private material. A fixed image-ID map does not
-solve per-target certificate issuance, identity selection or secure fleet delivery.
+No account password is preseeded. RDP must already be enabled and configured,
+including NLA/TLS, a bound trusted certificate/private key and restricted firewall
+policy. Bootstrap configures SSH and validates local RDP prerequisites read-only.
+The API and CLI payloads contain public configuration only; PFX/passphrase delivery
+and the `ca_certificate_path` profile field are removed. A fixed image-ID map does
+not solve per-target identity selection or external RDP provisioning.
 See the complete [Linux/Windows vendor-data contract](../guides/vendor-data.md).
