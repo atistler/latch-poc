@@ -70,23 +70,47 @@ class APIDocumentation(unittest.TestCase):
 
     def test_shared_target_models_and_transport_specific_credential_route(self):
         device, server = [app.openapi() for app in self.apps()[1:]]
-        self.assertEqual(device['components']['schemas']['GrantRequest'], server['components']['schemas']['GrantRequest'])
         self.assertEqual(device['components']['schemas']['GrantResponse'], server['components']['schemas']['GrantResponse'])
         for schema in (device, server):
             models = schema['components']['schemas']
-            request = models['GrantRequest']['properties']
+            body = schema['paths']['/v1/grants']['post']['requestBody']
+            self.assertTrue(body['required'])
+            union = body['content']['application/json']['schema']
+            self.assertIn('oneOf', union)
+            mapping = {'ssh': '#/components/schemas/SSHGrantRequest',
+                       'rdp': '#/components/schemas/RDPGrantRequest',
+                       'kubernetes': '#/components/schemas/KubernetesGrantRequest'}
+            self.assertEqual(union['discriminator'], {'propertyName': 'transport', 'mapping': mapping})
+            self.assertCountEqual(union['oneOf'], [{'$ref': ref} for ref in mapping.values()])
             response = models['GrantResponse']['properties']
-            self.assertIn('target_id', request)
-            self.assertNotIn('format', request['target_id'])
-            self.assertIn('transport', models['GrantRequest']['required'])
-            self.assertEqual(response['target_type']['enum'], ['linux', 'windows', 'network_device'])
-            self.assertEqual(response['transport']['enum'], ['ssh', 'rdp'])
-            self.assertIn('access_role', request)
+            for transport, reference in mapping.items():
+                name = reference.rsplit('/', 1)[1]
+                self.assertEqual(device['components']['schemas'][name], server['components']['schemas'][name])
+                model = models[name]
+                request = model['properties']
+                self.assertIn('target_id', request)
+                self.assertNotIn('format', request['target_id'])
+                self.assertFalse(model['additionalProperties'])
+                self.assertIn('target_id', model['required'])
+                self.assertIn('transport', model['required'])
+                self.assertEqual(request['transport']['const'], transport)
+                if transport == 'ssh':
+                    self.assertIn('public_key', model['required'])
+                    self.assertEqual(request['public_key']['type'], 'string')
+                    self.assertEqual(request['public_key']['minLength'], 20)
+                    self.assertEqual(request['public_key']['maxLength'], 16384)
+                else:
+                    self.assertEqual(request['public_key']['type'], 'null')
+                if transport == 'rdp':
+                    self.assertEqual(request['access_role']['type'], 'null')
+                self.assertIn('access_role', request)
+                for old_field in ('server_id', 'device_id', 'account_id', 'account_type',
+                                  'connection_protocol', 'role', 'principal', 'actor_id'):
+                    self.assertNotIn(old_field, request)
+                    self.assertNotIn(old_field, response)
+            self.assertEqual(response['target_type']['enum'], ['linux', 'windows', 'network_device', 'kubernetes'])
+            self.assertEqual(response['transport']['enum'], ['ssh', 'rdp', 'kubernetes'])
             self.assertIn('access_role', response)
-            for old_field in ('server_id', 'device_id', 'account_id', 'account_type',
-                              'connection_protocol', 'role', 'principal', 'actor_id'):
-                self.assertNotIn(old_field, request)
-                self.assertNotIn(old_field, response)
             expected = {'/health/live', '/v1/grants', '/v1/grants/{grant_id}'}
             if schema is server:
                 expected.add('/v1/grants/{grant_id}/credentials')
@@ -104,7 +128,7 @@ class APIDocumentation(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'Conflicting operation'):
                 combined_schema()
         changed = deepcopy(schemas)
-        changed[-1][0]['components']['schemas']['GrantRequest']['properties']['transport']['const'] = 'rdp'
+        changed[-1][0]['components']['schemas']['SSHGrantRequest']['properties']['transport']['const'] = 'rdp'
         with patch('scripts.export_openapi.application_schemas', return_value=changed):
             with self.assertRaisesRegex(ValueError, 'Conflicting schema component'):
                 combined_schema()

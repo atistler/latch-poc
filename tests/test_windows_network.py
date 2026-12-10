@@ -12,6 +12,7 @@ from tests import test_windows_access as fixtures
 class WindowsNetwork(unittest.TestCase):
     def setUp(self):
         fixtures.WindowsGrants.setUp(self)
+        self.actor = Actor('alice', 'Alice')
         self.network = Mock()
         self.target = replace(self.target, network={
             'server_id': '11111111-1111-1111-1111-111111111111',
@@ -34,7 +35,7 @@ class WindowsNetwork(unittest.TestCase):
         order.attach_mock(self.network, 'network')
         order.attach_mock(self.accounts, 'accounts')
         order.attach_mock(self.gateway, 'gateway')
-        grant = self.access.issue('alice', 'win-server', transport='rdp')
+        grant = self.access.issue(self.actor, 'win-server', transport='rdp')
         paths = [call.args[0] for call in self.network.ensure.call_args_list]
         self.assertEqual([(p.port, p.internal_port) for p in paths], [(22002, 22), (23389, 3389)])
         names = [call[0] for call in order.mock_calls]
@@ -47,7 +48,7 @@ class WindowsNetwork(unittest.TestCase):
 
     def test_shared_paths_remain_until_last_transport_lease_ends(self):
         ssh = self.access.issue(Actor('alice', 'Alice'), 'win-server', public_key=self.key)
-        first, second = [self.access.issue('alice', 'win-server', transport='rdp') for _ in range(2)]
+        first, second = [self.access.issue(self.actor, 'win-server', transport='rdp') for _ in range(2)]
         self.access.revoke('alice', first['grant_id'])
         self.network.remove.assert_not_called()
         self.access.revoke('alice', second['grant_id'])
@@ -56,7 +57,7 @@ class WindowsNetwork(unittest.TestCase):
         self.assertEqual([c.args[0].internal_port for c in self.network.remove.call_args_list], [3389, 22])
 
     def test_pending_account_cleanup_holds_network_and_retries_from_snapshot(self):
-        grant = self.access.issue('alice', 'win-server', transport='rdp')
+        grant = self.access.issue(self.actor, 'win-server', transport='rdp')
         self.accounts.release.side_effect = RuntimeError('offline')
         with self.assertLogs('uvicorn.error', level='WARNING'):
             self.access.revoke('alice', grant['grant_id'])
@@ -70,11 +71,11 @@ class WindowsNetwork(unittest.TestCase):
     def test_network_failures_are_durable_cleanup_and_block_new_admission(self):
         self.network.ensure.side_effect = RuntimeError('private-response')
         with self.assertRaises(AccessError):
-            self.access.issue('alice', 'win-server', transport='rdp')
+            self.access.issue(self.actor, 'win-server', transport='rdp')
         self.gateway.provision.assert_not_called()
         self.accounts.ensure.assert_not_called()
         self.network.ensure.side_effect = None
-        grant = self.access.issue('alice', 'win-server', transport='rdp')
+        grant = self.access.issue(self.actor, 'win-server', transport='rdp')
         self.network.remove.side_effect = RuntimeError('private-response')
         with self.assertLogs('uvicorn.error', level='WARNING'):
             self.assertEqual(self.access.revoke('alice', grant['grant_id'])['state'], 'cleanup_pending')
@@ -96,5 +97,5 @@ class WindowsNetwork(unittest.TestCase):
     def test_managed_network_requires_adapter(self):
         self.access.network = None
         with self.assertRaises(AccessError):
-            self.access.issue('alice', 'win-server', transport='rdp')
+            self.access.issue(self.actor, 'win-server', transport='rdp')
         self.gateway.provision.assert_not_called()

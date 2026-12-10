@@ -27,7 +27,7 @@
           "description": "Network device target adapter on Docker service management"
         -
           "url": "http://server-api:8320"
-          "description": "Linux and Windows target adapter on Docker service management"
+          "description": "Linux, Windows and Kubernetes target adapters on Docker service management"
   "/health/ready":
     "get":
       "tags":
@@ -109,15 +109,28 @@
                 "maxLength": 128
               -
                 "type": "null"
-            "description": "Retry key scoped to the authenticated actor. Supported for Linux and Windows targets; network device targets reject this header."
+            "description": "Retry key scoped to the authenticated actor. Supported for Linux, Windows and Kubernetes targets; network device targets reject this header."
             "title": "Idempotency-Key"
-          "description": "Retry key scoped to the authenticated actor. Supported for Linux and Windows targets; network device targets reject this header."
+          "description": "Retry key scoped to the authenticated actor. Supported for Linux, Windows and Kubernetes targets; network device targets reject this header."
       "requestBody":
         "required": true
         "content":
           "application/json":
             "schema":
-              "$ref": "#/components/schemas/GrantRequest"
+              "oneOf":
+                -
+                  "$ref": "#/components/schemas/SSHGrantRequest"
+                -
+                  "$ref": "#/components/schemas/RDPGrantRequest"
+                -
+                  "$ref": "#/components/schemas/KubernetesGrantRequest"
+              "discriminator":
+                "propertyName": "transport"
+                "mapping":
+                  "ssh": "#/components/schemas/SSHGrantRequest"
+                  "rdp": "#/components/schemas/RDPGrantRequest"
+                  "kubernetes": "#/components/schemas/KubernetesGrantRequest"
+              "title": "Request"
       "responses":
         "201":
           "description": "Successful Response"
@@ -167,7 +180,7 @@
           "description": "Network device target adapter on Docker service management"
         -
           "url": "http://server-api:8320"
-          "description": "Linux and Windows target adapter on Docker service management"
+          "description": "Linux, Windows and Kubernetes target adapters on Docker service management"
   "/v1/grants/{grant_id}":
     "get":
       "tags":
@@ -235,7 +248,7 @@
           "description": "Network device target adapter on Docker service management"
         -
           "url": "http://server-api:8320"
-          "description": "Linux and Windows target adapter on Docker service management"
+          "description": "Linux, Windows and Kubernetes target adapters on Docker service management"
     "delete":
       "tags":
         - "Grants"
@@ -303,13 +316,13 @@
           "description": "Network device target adapter on Docker service management"
         -
           "url": "http://server-api:8320"
-          "description": "Linux and Windows target adapter on Docker service management"
+          "description": "Linux, Windows and Kubernetes target adapters on Docker service management"
   "/v1/grants/{grant_id}/credentials":
     "get":
       "tags":
         - "Grants"
       "summary": "Credentials"
-      "description": "Owner-only native RDP gateway credentials. Keep in a protected client file; never log."
+      "description": "Owner-only native RDP or Kubernetes gateway credentials. Keep in a protected client file; never log."
       "operationId": "getGrantCredentials"
       "security":
         -
@@ -329,7 +342,12 @@
           "content":
             "application/json":
               "schema":
-                "$ref": "#/components/schemas/GrantCredentials"
+                "anyOf":
+                  -
+                    "$ref": "#/components/schemas/GrantCredentials"
+                  -
+                    "$ref": "#/components/schemas/KubernetesGrantCredentials"
+                "title": "Response Getgrantcredentials"
         "401":
           "description": "Missing, invalid or expired X-Auth-Token."
           "content":
@@ -369,7 +387,7 @@
       "servers":
         -
           "url": "http://server-api:8320"
-          "description": "Linux and Windows target adapter on Docker service management"
+          "description": "Linux, Windows and Kubernetes target adapters on Docker service management"
 "components":
   "schemas":
     "ErrorResponse":
@@ -487,54 +505,6 @@
         - "msg"
         - "type"
       "title": "ValidationError"
-    "GrantRequest":
-      "properties":
-        "target_id":
-          "type": "string"
-          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,79}$"
-          "title": "Target Id"
-          "description": "A target ID in the service inventory."
-        "transport":
-          "type": "string"
-          "enum":
-            - "ssh"
-            - "rdp"
-          "title": "Transport"
-        "public_key":
-          "anyOf":
-            -
-              "type": "string"
-              "maxLength": 16384
-              "minLength": 20
-            -
-              "type": "null"
-          "title": "Public Key"
-          "description": "Client OpenSSH public key used to authenticate to the gateway."
-        "ttl_seconds":
-          "type": "integer"
-          "maximum": 300.0
-          "minimum": 1.0
-          "title": "Ttl Seconds"
-          "default": 300
-        "access_role":
-          "anyOf":
-            -
-              "type": "string"
-              "enum":
-                - "standard"
-                - "readonly"
-                - "operator"
-                - "admin"
-            -
-              "type": "null"
-          "title": "Access Role"
-          "description": "Linux: standard/admin. Network device: readonly/operator/admin. Windows: omitted."
-      "additionalProperties": false
-      "type": "object"
-      "required":
-        - "target_id"
-        - "transport"
-      "title": "GrantRequest"
     "GrantResponse":
       "properties":
         "grant_id":
@@ -549,12 +519,14 @@
             - "linux"
             - "windows"
             - "network_device"
+            - "kubernetes"
           "title": "Target Type"
         "transport":
           "type": "string"
           "enum":
             - "ssh"
             - "rdp"
+            - "kubernetes"
           "title": "Transport"
         "state":
           "type": "string"
@@ -584,7 +556,7 @@
             -
               "type": "null"
           "title": "Gateway Username"
-          "description": "Warpgate native RDP user:target selector."
+          "description": "Warpgate native RDP selector or per-grant Kubernetes username."
         "access_role":
           "anyOf":
             -
@@ -619,6 +591,14 @@
               "type": "null"
           "title": "Gateway Host Public Key"
           "description": "Trusted gateway SSH host key."
+        "namespace":
+          "anyOf":
+            -
+              "type": "string"
+            -
+              "type": "null"
+          "title": "Namespace"
+          "description": "Inventory-approved Kubernetes namespace."
       "type": "object"
       "required":
         - "grant_id"
@@ -628,6 +608,74 @@
         - "state"
         - "expires_at"
       "title": "GrantResponse"
+    "KubernetesGrantRequest":
+      "properties":
+        "target_id":
+          "type": "string"
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,79}$"
+          "title": "Target Id"
+          "description": "A target ID in the service inventory."
+        "ttl_seconds":
+          "type": "integer"
+          "maximum": 300.0
+          "minimum": 1.0
+          "title": "Ttl Seconds"
+          "default": 300
+        "access_role":
+          "anyOf":
+            -
+              "type": "string"
+              "enum":
+                - "standard"
+                - "readonly"
+                - "operator"
+                - "admin"
+            -
+              "type": "null"
+          "title": "Access Role"
+          "description": "Linux: standard/admin. Network device or Kubernetes: readonly/operator/admin. Windows: omitted."
+        "transport":
+          "type": "string"
+          "const": "kubernetes"
+          "title": "Transport"
+        "public_key":
+          "type": "null"
+          "title": "Public Key"
+      "additionalProperties": false
+      "type": "object"
+      "required":
+        - "target_id"
+        - "transport"
+      "title": "KubernetesGrantRequest"
+    "RDPGrantRequest":
+      "properties":
+        "target_id":
+          "type": "string"
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,79}$"
+          "title": "Target Id"
+          "description": "A target ID in the service inventory."
+        "ttl_seconds":
+          "type": "integer"
+          "maximum": 300.0
+          "minimum": 1.0
+          "title": "Ttl Seconds"
+          "default": 300
+        "access_role":
+          "type": "null"
+          "title": "Access Role"
+        "transport":
+          "type": "string"
+          "const": "rdp"
+          "title": "Transport"
+        "public_key":
+          "type": "null"
+          "title": "Public Key"
+      "additionalProperties": false
+      "type": "object"
+      "required":
+        - "target_id"
+        - "transport"
+      "title": "RDPGrantRequest"
     "RequestErrorResponse":
       "properties":
         "detail":
@@ -644,6 +692,49 @@
       "required":
         - "detail"
       "title": "RequestErrorResponse"
+    "SSHGrantRequest":
+      "properties":
+        "target_id":
+          "type": "string"
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,79}$"
+          "title": "Target Id"
+          "description": "A target ID in the service inventory."
+        "ttl_seconds":
+          "type": "integer"
+          "maximum": 300.0
+          "minimum": 1.0
+          "title": "Ttl Seconds"
+          "default": 300
+        "access_role":
+          "anyOf":
+            -
+              "type": "string"
+              "enum":
+                - "standard"
+                - "readonly"
+                - "operator"
+                - "admin"
+            -
+              "type": "null"
+          "title": "Access Role"
+          "description": "Linux: standard/admin. Network device or Kubernetes: readonly/operator/admin. Windows: omitted."
+        "transport":
+          "type": "string"
+          "const": "ssh"
+          "title": "Transport"
+        "public_key":
+          "type": "string"
+          "maxLength": 16384
+          "minLength": 20
+          "title": "Public Key"
+          "description": "Client OpenSSH public key used to authenticate to the gateway."
+      "additionalProperties": false
+      "type": "object"
+      "required":
+        - "target_id"
+        - "transport"
+        - "public_key"
+      "title": "SSHGrantRequest"
     "GrantCredentials":
       "properties":
         "gateway_username":
@@ -679,6 +770,45 @@
         - "gateway_username"
         - "password"
       "title": "GrantCredentials"
+    "KubernetesGrantCredentials":
+      "properties":
+        "grant_id":
+          "type": "string"
+          "title": "Grant Id"
+        "transport":
+          "type": "string"
+          "const": "kubernetes"
+          "title": "Transport"
+        "expires_at":
+          "type": "string"
+          "title": "Expires At"
+        "gateway_username":
+          "type": "string"
+          "title": "Gateway Username"
+        "namespace":
+          "type": "string"
+          "title": "Namespace"
+        "server":
+          "type": "string"
+          "title": "Server"
+        "certificate_authority_data":
+          "type": "string"
+          "title": "Certificate Authority Data"
+        "token":
+          "type": "string"
+          "title": "Token"
+          "description": "Short-lived Warpgate bearer token; never a cluster service-account token."
+      "type": "object"
+      "required":
+        - "grant_id"
+        - "transport"
+        - "expires_at"
+        - "gateway_username"
+        - "namespace"
+        - "server"
+        - "certificate_authority_data"
+        - "token"
+      "title": "KubernetesGrantCredentials"
   "securitySchemes":
     "RackspaceIdentity":
       "type": "apiKey"
