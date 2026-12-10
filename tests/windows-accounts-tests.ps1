@@ -6,6 +6,7 @@ $script:RealInitialize = ${function:Initialize-LatchRdpState}
 $script:RealSshConfigure = ${function:Set-LatchSshLocalAccount}
 $script:RealSshStop = ${function:Stop-LatchSshProcesses}
 $script:RealSshStopOne = ${function:Stop-LatchSshProcess}
+$script:RealSshProcesses = ${function:Get-LatchSshProcesses}
 function Assert-LatchRdpPrivateAcl { param($Path,[switch]$Directory) }
 $script:FakeNow = 2000000000L
 $script:Accounts = @{}
@@ -27,6 +28,8 @@ function New-LatchRdpPrivateDirectory {
 }
 function Get-LatchRdpLocalAccount($Username) { return $script:Accounts[$Username] }
 function New-LatchRdpLocalAccount($Username, $Password, $Marker) {
+    # Match New-LocalUser's Windows description limit, including RDP ownership.
+    if ($Marker.Length -gt 48) { throw 'Account description exceeds 48 characters' }
     $script:Events.Add('create')
     $script:NextSid++
     $script:Accounts[$Username] = @{ Username=$Username; Sid="S-1-5-21-100-200-300-$script:NextSid"; Marker=$Marker; Enabled=$false }
@@ -47,7 +50,11 @@ function Disconnect-LatchRdpSessions($Username, $Sid) {
 }
 function Remove-LatchRdpLocalAccount($Username) { $script:Accounts.Remove($Username); $script:Events.Add('delete');if ($script:Crash -eq 'delete') { throw 'simulated crash after deletion' } }
 function Get-LatchRdpSessions { return @() }
-function Set-LatchSshLocalAccount($Username, $ExpiresAt) { $script:Events.Add("ssh-configure:$ExpiresAt") }
+function Set-LatchSshLocalAccount($Username, $ExpiresAt, $Ssh=$true, $Rdp=$false, $Password='') {
+    $script:Events.Add("ssh-configure:$ExpiresAt")
+    $script:Accounts[$Username].Ssh=$Ssh;$script:Accounts[$Username].Rdp=$Rdp
+    if ($Password -ne '') {$script:Accounts[$Username].Password=$Password}
+}
 function Stop-LatchSshProcesses($Sid) {
     $script:Events.Add("ssh-stop:$Sid")
     if ($script:Crash -eq 'processes') { throw 'simulated process cleanup failure' }
@@ -74,6 +81,18 @@ Test 'ensure durably owns account before admitting login, retry does not recreat
     Invoke-Request $script:Request | Out-Null
     Assert (($script:Events | Where-Object { $_ -eq 'create' }).Count -eq 1) 'duplicate creation'
     Assert (-not ((Get-Content (Join-Path $script:LatchRdpStatePath "$script:GrantId.json") -Raw).Contains($script:Request.password))) 'password leaked to state'
+}
+Test 'legacy RDP ownership markers remain readable for cleanup' {
+    Invoke-Request $script:Request | Out-Null
+    $path=Join-Path $script:LatchRdpStatePath "$script:GrantId.json"
+    $lease=Read-LatchRdpLease $path
+    Assert ($lease.marker.Length -eq 42) 'new ownership marker must fit Windows description'
+    $lease.marker='Latch RDP '+$script:GrantId+' '+[guid]::NewGuid().ToString('N')
+    Write-LatchRdpLease $lease
+    $script:Accounts[$script:Username].Marker=$lease.marker
+    $release=$script:Request.Clone();$release.operation='release';$release.Remove('password')
+    Invoke-Request $release | Out-Null
+    Assert (-not $script:Accounts.ContainsKey($script:Username)) 'legacy lease cleanup failed'
 }
 Test 'strict input rejects wrong name extra duplicate fields expired or excessive expiry before mutation' {
     foreach ($change in @(@{username='Administrator'}, @{unexpected='x'}, @{expires_at=$script:FakeNow-1}, @{expires_at=$script:FakeNow+331}, @{expires_at=2.5}, @{grant_id='not-a-uuid'})) {
@@ -253,6 +272,49 @@ Test 'state directory lock and every durable temporary file are created with exp
 function Ssh-Request($Grant='12345678-1234-4234-8234-123456789abc',$Actor='actor-1',$Username='alice') {
     return @{operation='ensure_ssh';grant_id=$Grant;actor_id=$Actor;username=$Username;expires_at=$script:FakeNow+300}
 }
+function Rdp-Request($Grant='22345678-1234-4234-8234-123456789abc') {
+    $request=Ssh-Request $Grant;$request.operation='ensure_rdp';$request.password='Secret-shared-upstream!123';return $request
+}
+Test 'SSH and RDP share the Identity account and release only their own entitlement' {
+    $ssh=Ssh-Request;$rdp=Rdp-Request
+    Invoke-Request $ssh | Out-Null;$sid=$script:Accounts.alice.Sid
+    Invoke-Request $rdp | Out-Null
+    Assert ($script:Accounts.alice.Sid -ceq $sid -and $script:Accounts.alice.Ssh -and $script:Accounts.alice.Rdp) 'protocols did not share the same standard account'
+    $ssh.operation='release_ssh';Invoke-Request $ssh | Out-Null
+    Assert ($script:Accounts.alice.Enabled -and -not $script:Accounts.alice.Ssh -and $script:Accounts.alice.Rdp) 'SSH revoke disrupted RDP or retained SSH admission'
+    Assert (@($script:Events | Where-Object {$_.StartsWith('logoff:')}).Count -eq 0) 'SSH revoke logged off RDP'
+    $rdp.operation='release_rdp';$rdp.Remove('password');Invoke-Request $rdp | Out-Null
+    Assert (-not $script:Accounts.ContainsKey('alice')) 'final RDP grant retained account'
+    Assert (@($script:Events | Where-Object {$_ -ceq "logoff:$sid"}).Count -eq 1) 'final RDP session was not logged off'
+    Assert (@($script:Events | Where-Object {$_.StartsWith('ssh-stop:')}).Count -eq 1) 'RDP repeated completed SSH cleanup'
+}
+Test 'RDP-only final cleanup does not scan SSH service processes' {
+    $rdp=Rdp-Request;Invoke-Request $rdp | Out-Null
+    $script:Crash='processes'
+    $rdp.operation='release_rdp';$rdp.Remove('password');Invoke-Request $rdp | Out-Null
+    Assert (-not $script:Accounts.ContainsKey('alice')) 'RDP-only cleanup depended on SSH process ownership queries'
+}
+Test 'RDP peers retain their password and desktop until the final RDP lease ends with SSH still active' {
+    $rdp=Rdp-Request;Invoke-Request $rdp | Out-Null
+    $peer=Rdp-Request '32345678-1234-4234-8234-123456789abc';Invoke-Request $peer | Out-Null
+    $ssh=Ssh-Request;Invoke-Request $ssh | Out-Null
+    Assert ($script:Accounts.alice.Password -ceq $rdp.password) 'SSH changed RDP password'
+    $rdp.operation='release_rdp';$rdp.Remove('password');Invoke-Request $rdp | Out-Null
+    Assert ($script:Accounts.alice.Rdp -and @($script:Events | Where-Object {$_.StartsWith('logoff:')}).Count -eq 0) 'first RDP revoke killed peer desktop'
+    $peer.operation='release_rdp';$peer.Remove('password');Invoke-Request $peer | Out-Null
+    Assert ($script:Accounts.alice.Ssh -and -not $script:Accounts.alice.Rdp -and $script:Accounts.alice.Enabled) 'last RDP revoke disrupted SSH'
+    Assert (@($script:Events | Where-Object {$_.StartsWith('logoff:')}).Count -eq 1) 'last RDP revoke did not log off desktop'
+    $json=Get-Content (Join-Path $script:LatchRdpStatePath 'ssh-alice.json') -Raw
+    Assert (-not $json.Contains('Secret-shared-upstream')) 'RDP secret leaked into actor state'
+}
+Test 'legacy SSH actor state migrates without changing SID or abandoning grants' {
+    $ssh=Ssh-Request;Invoke-Request $ssh | Out-Null;$sid=$script:Accounts.alice.Sid
+    $path=Join-Path $script:LatchRdpStatePath 'ssh-alice.json';$actor=Read-LatchSshActor $path
+    $actor.version=1;foreach($lease in $actor.leases) {$lease.PSObject.Properties.Remove('transport')};Write-LatchSshActor $actor
+    Invoke-Request (Rdp-Request) | Out-Null
+    $actor=Read-LatchSshActor $path
+    Assert ($actor.version -eq 2 -and $actor.leases[0].transport -ceq 'ssh' -and $actor.sid -ceq $sid) 'legacy SSH state did not migrate safely'
+}
 Test 'SSH shares an owned actor account until the final effective grant closes' {
     $first=Ssh-Request; $second=Ssh-Request '22345678-1234-4234-8234-123456789abc'
     Invoke-Request $first | Out-Null; $sid=$script:Accounts.alice.Sid
@@ -346,6 +408,29 @@ Test 'SSH membership algorithm removes administrator and RDP admission before ad
     Assert (-not $script:GroupMembers.ContainsKey('S-1-5-32-544') -and -not $script:GroupMembers.ContainsKey('S-1-5-32-555')) 'privileged or RDP group retained'
     foreach($sid in @('S-1-5-32-545','S-1-5-21-100-200-300-999','S-1-5-21-100-200-300-998')) {Assert $script:GroupMembers[$sid] 'required standard SSH group missing'}
     Assert ($script:ExpirySet -eq [DateTimeOffset]::FromUnixTimeSeconds($script:FakeNow+300).UtcDateTime) 'OS account expiry missing'
+    & $script:RealSshConfigure alice ($script:FakeNow+300) $true $true
+    Assert ($script:GroupMembers['S-1-5-32-555'] -and $script:GroupMembers['S-1-5-21-100-200-300-999']) 'combined entitlements missing'
+    & $script:RealSshConfigure alice ($script:FakeNow+300) $false $true
+    Assert ($script:GroupMembers['S-1-5-32-555'] -and -not $script:GroupMembers.ContainsKey('S-1-5-21-100-200-300-999') -and -not $script:GroupMembers.ContainsKey('S-1-5-21-100-200-300-998')) 'RDP-only account retained SSH admission'
+}
+Test 'SSH process enumeration and termination exclude the same actor RDP session' {
+    function Get-CimInstance {param($ClassName,$Filter);if ($Filter -like 'ProcessId=*') {return @{ProcessId=20;SessionId=2}};return @(@{ProcessId=10;SessionId=0},@{ProcessId=20;SessionId=2})}
+    function Invoke-CimMethod {param($InputObject,$MethodName);if($MethodName -eq 'Terminate'){throw 'terminated RDP process'};if ($InputObject.SessionId -ne 0) {return @{ReturnValue=8}};return @{ReturnValue=0;Sid='S-1-5-21-100-200-300-1001'}}
+    $selected=@(& $script:RealSshProcesses)
+    Assert ($selected.Count -eq 1 -and $selected[0].Id -eq 10) 'RDP process selected for SSH cleanup'
+    Reject {& $script:RealSshStopOne 20 'S-1-5-21-100-200-300-1001'}
+}
+Test 'SSH enumeration tolerates an exited process but rejects unresolved existing ownership' {
+    $script:ProcessStillExists=$false
+    function Get-CimInstance {param($ClassName,$Filter);if ($Filter -like 'ProcessId=*') {if($script:ProcessStillExists){return @{ProcessId=10;SessionId=0}};return};return @{ProcessId=10;SessionId=0}}
+    function Invoke-CimMethod {throw 'Not found'}
+    Assert (@(& $script:RealSshProcesses).Count -eq 0) 'exited process blocked cleanup'
+    $script:ProcessStillExists=$true
+    Reject {& $script:RealSshProcesses}
+    function Invoke-CimMethod {return @{ReturnValue=8}}
+    Reject {& $script:RealSshProcesses}
+    $script:ProcessStillExists=$false
+    Assert (@(& $script:RealSshProcesses).Count -eq 0) 'exited process status blocked cleanup'
 }
 Test 'SSH process cleanup selects exact SID and refuses a reused PID owner' {
     $script:Processes=@(@{Id=10;Sid='S-1-5-21-100-200-300-1001'},@{Id=20;Sid='S-1-5-21-100-200-300-1002'})
@@ -364,7 +449,7 @@ Test 'SSH retained lease capacity rejects admission while retries release and sw
     $path=Join-Path $script:LatchRdpStatePath 'ssh-alice.json'
     $actor=Read-LatchSshActor $path
     $history=@(for($i=0;$i -lt 4094;$i++) {
-        [pscustomobject]@{grant_id=[guid]::NewGuid().ToString('D');expires_at=$script:FakeNow-1;state='released'}
+        [pscustomobject]@{grant_id=[guid]::NewGuid().ToString('D');expires_at=$script:FakeNow-1;state='released';transport='ssh'}
     })
     $actor.leases=@($actor.leases)+$history;Write-LatchSshActor $actor
     $before=Get-Content -LiteralPath $path -Raw;$eventsBefore=$script:Events.Count

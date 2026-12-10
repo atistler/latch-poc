@@ -37,8 +37,15 @@ class OSHTTP(unittest.TestCase):
         self.assertEqual(self.client.get('/v1/grants/'+self.identifier+'/credentials').status_code,401)
 
     def test_wrong_transport_inputs_never_reach_coordinator(self):
-        for payload in ({'transport':'ssh'}, {'transport':'rdp','public_key':'ssh-ed25519 '+'A'*40},
-                        {'transport':'rdp','access_role':'admin'}):
-            response=self.client.post('/v1/grants',headers=self.headers,json=dict(target_id='win',**payload))
-            self.assertEqual(response.status_code,422)
+        for payload, field in (({'transport':'ssh'}, 'public_key'),
+                               ({'transport':'ssh','public_key':None}, 'public_key'),
+                               ({'transport':'rdp','public_key':'ssh-ed25519 '+'A'*40}, 'public_key'),
+                               ({'transport':'rdp','access_role':'admin'}, 'access_role'),
+                               ({'transport':'kubernetes','public_key':'ssh-ed25519 '+'A'*40}, 'public_key')):
+            with self.subTest(payload=payload):
+                response=self.client.post('/v1/grants',headers=self.headers,json=dict(target_id='win',**payload))
+                self.assertEqual(response.status_code,422)
+                self.assertIsInstance(response.json()['detail'], list)
+                self.assertIn(['body', payload['transport'], field],
+                              [error['loc'] for error in response.json()['detail']])
         self.access.issue.assert_not_called()

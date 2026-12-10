@@ -11,6 +11,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from latch_api.device_access import AccessError
 from latch_api.management_ssh import GatewayAccountManager
+from latch_api.windows_accounts import WindowsAccountManager
 
 
 class SharedManagementSsh(unittest.TestCase):
@@ -46,6 +47,19 @@ class SharedManagementSsh(unittest.TestCase):
         self.manager().ensure(self.target,self.lease)
         self.assertEqual(self.name(),'latch-bootstrap-'+uuid5(NAMESPACE_URL,self.target.management_identity).hex)
 
+    def test_windows_actor_protocol_dispatch_keeps_secret_on_stdin_and_legacy_cleanup(self):
+        target=SimpleNamespace(transports={'ssh':vars(self.target)})
+        manager=WindowsAccountManager(self.gateway,self.temp.name,self.connection,runner=self.runner)
+        for transport in ('ssh','rdp'):
+            manager.ensure(target,dict(self.lease,transport=transport,actor_id='immutable-alice'))
+            payload=json.loads(self.runner.call_args.kwargs['input'])
+            self.assertEqual(payload['operation'],'ensure_'+transport)
+            self.assertNotIn('transport',payload)
+            self.assertEqual(payload['actor_id'],'immutable-alice')
+            self.assertEqual(self.runner.call_args.kwargs['timeout'],90)
+        manager.release(target,self.lease)
+        self.assertEqual(json.loads(self.runner.call_args.kwargs['input'])['operation'],'release')
+
     def test_pins_no_tty_secret_stdin_and_cleanup_hold_on_invalid_ack(self):
         self.runner.return_value.stdout='not-json Sensitive-secret-For-stdin'
         with self.assertRaisesRegex(AccessError,'^Local account operation failed$'):
@@ -55,6 +69,7 @@ class SharedManagementSsh(unittest.TestCase):
         self.assertIn('StrictHostKeyChecking=yes',args);self.assertIn('BatchMode=yes',args)
         self.assertIn('-T',args)
         self.assertEqual(json.loads(self.runner.call_args.kwargs['input']),dict(self.lease,operation='ensure'))
+        self.assertEqual(self.runner.call_args.kwargs['timeout'],35)
         self.assertEqual(self.gateway.cleanup.call_count,2)
         self.gateway.cleanup.assert_called_with(self.name())
         self.assertEqual(Path(self.temp.name,'management_ed25519').stat().st_mode&0o777,0o600)

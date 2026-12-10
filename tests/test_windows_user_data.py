@@ -2,18 +2,10 @@
 import base64
 import json
 import io
-import ipaddress
-import os
 import runpy
-from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
-from contextlib import redirect_stderr, redirect_stdout
+from contextlib import redirect_stderr
 
-from cryptography import x509
-from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.asymmetric import rsa
-from cryptography.hazmat.primitives.serialization import pkcs12
-from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 from pathlib import Path
 import subprocess
 import sys
@@ -84,46 +76,27 @@ class WindowsUserData(unittest.TestCase):
             self.assertEqual(raised.exception.code, 2)
             self.assertFalse(output.exists())
 
-    def test_pfx_certificate_delivery_checks_identity_and_rejects_exposed_passphrase(self):
+    def test_certificate_delivery_options_are_rejected_without_output(self):
         module = runpy.run_path(str(RENDER))
-        now=datetime.now(timezone.utc)
-        ca_key=rsa.generate_private_key(public_exponent=65537,key_size=2048)
-        ca_name=x509.Name([x509.NameAttribute(NameOID.COMMON_NAME,'Acceptance CA')])
-        ca=(x509.CertificateBuilder().subject_name(ca_name).issuer_name(ca_name).public_key(ca_key.public_key())
-            .serial_number(1).not_valid_before(now-timedelta(days=1)).not_valid_after(now+timedelta(days=2))
-            .add_extension(x509.BasicConstraints(ca=True,path_length=None),True).sign(ca_key,hashes.SHA256()))
-        key=rsa.generate_private_key(public_exponent=65537,key_size=2048)
-        leaf=(x509.CertificateBuilder().subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME,'unused')]))
-              .issuer_name(ca_name).public_key(key.public_key()).serial_number(2)
-              .not_valid_before(now-timedelta(days=1)).not_valid_after(now+timedelta(days=1))
-              .add_extension(x509.SubjectAlternativeName([x509.DNSName('win.example.test'), x509.IPAddress(ipaddress.ip_address('100.64.10.121'))]),False)
-              .add_extension(x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH]),False).sign(ca_key,hashes.SHA256()))
         with tempfile.TemporaryDirectory() as directory:
-            root=Path(directory); pfx=root/'rdp.pfx'; password=root/'password'; ca_file=root/'ca.pem'
-            pfx.write_bytes(pkcs12.serialize_key_and_certificates(b'rdp',key,leaf,[ca],serialization.BestAvailableEncryption(b'Pfx-only-passphrase')))
-            password.write_text('Pfx-only-passphrase'); pfx.chmod(0o600); password.chmod(0o600)
-            ca_file.write_bytes(ca.public_bytes(serialization.Encoding.PEM))
-            expected=leaf.fingerprint(hashes.SHA1()).hex().upper()
-            bundle=module['load_rdp_certificate'](pfx,password,ca_file,dict(PROFILE,rdp_certificate_thumbprint=expected))
-            self.assertEqual(base64.b64decode(bundle['pfx']),pfx.read_bytes())
-            self.assertEqual(base64.b64decode(bundle['password']),b'Pfx-only-passphrase')
-            for changed in ({'rdp_dns_name':'wrong.example.test'},{'rdp_certificate_thumbprint':'A'*40}):
-                with self.assertRaisesRegex(ValueError,'RDP certificate'):
-                    module['load_rdp_certificate'](pfx,password,ca_file,{**PROFILE,'rdp_certificate_thumbprint':expected,**changed})
-            module['load_rdp_certificate'](pfx,password,ca_file,dict(PROFILE,rdp_dns_name='100.64.10.121',rdp_certificate_thumbprint=expected))
-            with self.assertRaisesRegex(ValueError,'RDP certificate'):
-                module['load_rdp_certificate'](pfx,password,ca_file,dict(PROFILE,rdp_dns_name='100.64.10.122',rdp_certificate_thumbprint=expected))
-            profiles=root/'profiles.json'; output=root/'userdata.ps1'
-            profiles.write_text(json.dumps({IMAGE:dict(PROFILE,rdp_dns_name='100.64.10.121',rdp_certificate_thumbprint=expected)}))
-            with redirect_stdout(io.StringIO()):
-                module['main'](['--profiles',str(profiles),'--image-id',IMAGE,'--output',str(output),
-                                '--rdp-pfx-file',str(pfx),'--rdp-pfx-password-file',str(password),'--rdp-ca-file',str(ca_file)])
-            self.assertEqual(output.stat().st_mode & 0o777,0o600)
-            self.assertLessEqual(len(base64.b64encode(output.read_bytes())),65535)
-            self.assertNotIn('Pfx-only-passphrase', output.read_text())
-            password.chmod(0o644)
-            with self.assertRaisesRegex(ValueError,'protected'):
-                module['load_rdp_certificate'](pfx,password,ca_file,dict(PROFILE,rdp_certificate_thumbprint=expected))
+            root = Path(directory)
+            profiles = root / 'profiles.json'
+            output = root / 'userdata.ps1'
+            profiles.write_text(json.dumps({IMAGE: PROFILE}))
+            for option in ('--rdp-pfx-file', '--rdp-pfx-password-file', '--rdp-ca-file'):
+                error = io.StringIO()
+                with self.subTest(option=option), redirect_stderr(error):
+                    with self.assertRaises(SystemExit) as raised:
+                        module['main'](['--profiles', str(profiles), '--image-id', IMAGE,
+                                        '--output', str(output), option, str(root / 'unused')])
+                    self.assertEqual(raised.exception.code, 2)
+                    self.assertFalse(output.exists())
+                    self.assertIn('unrecognized arguments', error.getvalue())
+
+    def test_target_certificate_import_is_not_a_bootstrap_profile_option(self):
+        result, payload = self.render({IMAGE: dict(PROFILE, ca_certificate_path=r'C:\ProgramData\Latch\ca.cer')})
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIsNone(payload)
 
 
 if __name__ == '__main__':

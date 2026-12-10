@@ -79,8 +79,11 @@ def migrate_inventory(inventory):
                 target.setdefault('username', '' if collection == 'targets' else 'ubuntu')
             if collection in ('servers', 'vms'):
                 target.setdefault('server_id', target_id)
-            if (target['target_type'] not in ('linux', 'windows')
+            if target['target_type'] == 'kubernetes':
+                target.setdefault('transport', 'kubernetes')
+            if (target['target_type'] not in ('linux', 'windows', 'kubernetes')
                     or target['target_type'] == 'linux' and target['transport'] != 'ssh'
+                    or target['target_type'] == 'kubernetes' and target['transport'] != 'kubernetes'
                     or target['target_type'] == 'windows' and (
                         not isinstance(target.get('transports'), dict)
                         or not target['transports'] or set(target['transports']) - {'ssh', 'rdp'})):
@@ -203,7 +206,7 @@ except urllib.error.HTTPError as error:
 def issue(state, options, target_id=None, ttl_seconds=300, transport='ssh', access_role=None):
     if target_id is not None and not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._:-]{0,79}', target_id):
         raise ValueError('Invalid target ID')
-    if transport not in ('ssh', 'rdp'):
+    if transport not in ('ssh', 'rdp', 'kubernetes'):
         raise ValueError('Unsupported transport')
     path = Path(state) / 'vm/inventory.json'
     if path.exists():
@@ -229,6 +232,10 @@ def issue(state, options, target_id=None, ttl_seconds=300, transport='ssh', acce
         if access_role not in (None, 'standard', 'admin'):
             raise ValueError('Linux access role must be standard or admin')
         payload['access_role'] = access_role or 'standard'
+    elif target['target_type'] == 'kubernetes':
+        if access_role not in (None, 'readonly', 'operator', 'admin'):
+            raise ValueError('Kubernetes access role must be readonly, operator or admin')
+        payload['access_role'] = access_role or 'readonly'
     elif access_role is not None:
         raise ValueError('Windows grants do not accept Linux access roles')
     if transport == 'ssh':

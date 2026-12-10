@@ -1,0 +1,7 @@
+apiVersion: audit.k8s.io/v1
+kind: Policy
+omitStages: [RequestReceived]
+rules:
+  # Metadata suffices to prove the proxy credential and impersonated identity.
+  # ConfigMap contents and bearer credentials are not needed in cluster audit.
+  - level: Metadata

@@ -1,4 +1,4 @@
-"""Warpgate v0.30 admin API and local SSH access helpers.
+"""Warpgate v0.31.1 admin API and local SSH access helpers.
 
 The gateway owns its outgoing SSH key. OpenBao signs that key at connection
 time; the laptop's distinct key authenticates only to the gateway.

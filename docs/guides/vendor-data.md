@@ -59,11 +59,9 @@ Restrict its listener to authorized Nova/service-management callers. Protect
 profile files, rendered user data, Nova requests and config-drive delivery as
 provisioning trust boundaries; production network/authentication requirements
 remain part of [D001](../decisions/network-requirements.md). API vendor data
-contains public configuration only: no account passwords, private keys or bearer
-tokens. The operator-only Windows CLI can optionally embed an RDP TLS PFX and
-its passphrase in config-drive **user data**. That output/config drive is secret
-provisioning material; protect its access and lifecycle accordingly. Neither
-path contains the Latch SSH CA private key or an RDP account password.
+and Windows CLI user data contain public configuration only: no account passwords,
+private keys, PFX bundles, passphrases or bearer tokens. RDP is already enabled
+and configured by the target operator; Latch validates it without changing it.
 
 ## Nova and service configuration
 
@@ -181,16 +179,18 @@ Before launching:
    No fixed local-account password or `credential_file` is accepted. Bootstrap
    generates and discards internal passwords for the CA-only SSH accounts;
    those values are not used for authentication or delivered to actors.
-2. Arrange a current RSA CA-issued target RDP certificate with a SAN matching
-   the actual gateway-to-target endpoint: a DNS SAN for a DNS host, or a typed IP
-   SAN for an IP host. A DNAT FIP such as `100.64.10.121` requires that exact IP
-   SAN; a DNS SAN containing the textual IP is insufficient. There is no TLS-name
-   override. The certificate needs Server Authentication EKU and a private key. Either install it into
-   `LocalMachine\My` before bootstrap and configure its thumbprint, or supply
-   the PFX, PFX-passphrase file and issuing public CA to the trusted renderer CLI
-   together. The CLI validates the certificate/key/chain and derives its
-   thumbprint, which must agree with the profile's configured thumbprint. Grant NETWORK SERVICE access
-   to the bound certificate's private key and install target/gateway trust.
+2. Enable and configure RDP outside Latch before bootstrap: a running
+   `TermService`, an RDP listener requiring NLA and TLS with high encryption,
+   and firewall/routing policy permitting the regional gateways. Restrict target
+   management access to Latch and explicitly approved management/break-glass systems.
+   Bind a current CA-issued certificate from `LocalMachine\My`, with Server
+   Authentication EKU, a private key readable by the RDP service and a SAN matching
+   the actual gateway-to-target endpoint. A DNS host requires a DNS SAN; a DNAT
+   FIP such as `100.64.10.121` requires that exact typed IP SAN. A textual IP DNS
+   SAN is insufficient; there is no TLS-name override. Install target/gateway
+   chain trust independently and set the bound leaf's thumbprint in the profile.
+   Latch checks these local RDP prerequisites read-only; it does not issue,
+   import or bind certificates, configure RDP services or alter RDP firewall rules.
    See [Microsoft's listener certificate guidance](https://learn.microsoft.com/en-us/troubleshoot/windows-server/remote/remote-desktop-listener-certificate-configurations).
 3. Verify `ConfigDriveService` can read the drive on the chosen VM/Ironic node
    and `UserDataPlugin` runs elevated. The Nova/Ironic deployment must attach
@@ -199,10 +199,10 @@ Before launching:
    issuing-CA trust at Warpgate. The script does not configure gateway trust or
    turn an unverified first SSH connection into a trusted pin.
 
-Generate self-contained user data from the repository root, then launch. This
-example includes optional TLS certificate delivery; omit **all three** `--rdp-*`
-file arguments when the matching RDP certificate is already installed. Replace
-all placeholders and use the same image UUID in rendering and server creation:
+Generate self-contained, public-only user data from the repository root, then
+launch. The Windows target must already satisfy the RDP prerequisites when
+bootstrap runs. Replace all placeholders and use the same image UUID in rendering
+and server creation:
 
 ```sh
 mkdir -p .state
@@ -210,9 +210,6 @@ python3 scripts/windows/render-user-data.py \
   --profiles config/windows/profiles.json \
   --image-id 33333333-3333-4333-8333-333333333333 \
   --revision openbao-v1 \
-  --rdp-pfx-file /protected/win-server.pfx \
-  --rdp-pfx-password-file /protected/win-server-pfx.passphrase \
-  --rdp-ca-file /protected/rdp-issuing-ca.pem \
   --output .state/windows-user-data.ps1 && \
 openstack server create \
   --image 33333333-3333-4333-8333-333333333333 \
@@ -231,16 +228,15 @@ to `openbao-v1`. The CLI uses the same profile validator and
 metadata or maintaining a second bootstrap implementation. Use a Nova bare-metal
 flavor for Ironic; see [Nova config-drive integration](https://docs.openstack.org/ironic/latest/install/configdrive.html).
 
-When PFX delivery is used, the output and config drive contain a TLS private key
-and PFX passphrase. The PFX and passphrase inputs must already be regular, non-symlink files owned
-by the rendering user with no group/other permissions; the public CA input is a
-PEM root certificate file. Restrict source files, rendered artifacts, Nova user-data
-access, config-drive attachment/storage and retained copies. Do not publish them
-in logs, reports or source control. No Latch SSH CA private key or RDP account
-password is embedded. User data is a trusted launch artifact, distinct from the
-public-only vendor-data API response. Certificate issuance, secure delivery and
-per-target endpoint-identity/profile selection remain operator responsibilities; the fixed
-image-ID profile map alone is not zero-touch fleet provisioning.
+The renderer accepts no RDP certificate, private-key or passphrase files. The
+former `--rdp-pfx-file`, `--rdp-pfx-password-file` and `--rdp-ca-file` options are
+removed, as is the `ca_certificate_path` profile field. Provision RDP service,
+certificate binding, private-key permissions, chain trust and firewall policy
+through the target's existing management process. No Latch SSH CA private key or
+RDP account password is embedded. Protect launch-artifact integrity even though
+its contents are public configuration. Per-target endpoint identity/profile
+selection remains an operator responsibility; the fixed image-ID map alone is
+not zero-touch fleet provisioning.
 
 The profile has these fields; unknown fields, inline account passwords and the
 removed `credential_file` reject:
@@ -249,11 +245,10 @@ removed `credential_file` reject:
 | --- | --- |
 | `account_name` | Optional legacy cleanup marker, distinct from `latch`: disable the previously owned standing SSH login. New actor logins derive from actor identity, not this value. |
 | `ssh_ca_public_key` | Required OpenSSH SSH user CA public key; never its private key. |
-| `gateway_sources` | Required explicit IPs/CIDRs allowed to reach SSH/RDP; unrestricted sources reject. |
-| `management_sources` | Required nonempty IPs/CIDRs for restricted management SSH; RDP remains gateway-only. |
+| `gateway_sources` | Required explicit gateway IPs/CIDRs allowed through managed SSH policy; unrestricted sources reject. RDP firewall scope is configured externally. |
+| `management_sources` | Required nonempty IPs/CIDRs for restricted management SSH. These do not configure RDP access. |
 | `rdp_dns_name` | Historical field name for the actual RDP endpoint identity: DNS name or IP address. Certificate SAN must match its type; an IP endpoint requires a typed IP SAN. No gateway TLS-name override exists. |
-| `rdp_certificate_thumbprint` | Required trusted leaf thumbprint; CLI PFX delivery derives and checks it against this value. |
-| `ca_certificate_path` | Optional existing guest public CA certificate to import for target chain trust. |
+| `rdp_certificate_thumbprint` | Required thumbprint of the certificate already bound to the RDP listener; validated read-only. |
 
 Stock Cloudbase-Init executes the marked self-contained PowerShell from config-drive
 `user_data`. The payload embeds the shared [bootstrap](../../scripts/windows/bootstrap.ps1)
@@ -262,11 +257,15 @@ configures CA-only OpenSSH and the managed SSH actor group, restricts `latch` to
 its forced helper, and omits RDP membership for management and temporary SSH
 actor identities. SSH actor account setup also removes Administrator membership.
 This is group-membership enforcement, not an explicit deny-RDP logon right;
-review local/GPO logon rights for additional entitlements. It enables RDP with NLA/TLS, binds the
-trusted certificate and starts `sshd`/`TermService`. Broad built-in SSH/RDP rules
-are replaced with scoped Latch admission. Additional matching enabled inbound
-allow rules fail validation and require review; GPO and upstream firewalls still
-need independent verification.
+review local/GPO logon rights for additional entitlements. Bootstrap starts
+`sshd` and replaces the built-in SSH rule with scoped Latch SSH admission.
+Additional enabled inbound allow rules overlapping TCP 22 fail validation and
+require review. RDP readiness is checked before bootstrap changes and again at
+completion: enabled RDP, running service, NLA/TLS/high encryption, certificate
+binding, current certificate/key, Server Authentication EKU, endpoint SAN and
+local chain trust. Failure does not trigger an RDP repair. RDP firewall rules,
+service private-key permissions, GPO, gateway trust and end-to-end reachability
+require independent verification.
 
 The management helper is installed at
 `C:\ProgramData\Latch\WindowsAccess\accounts.ps1`, with protected lease state in

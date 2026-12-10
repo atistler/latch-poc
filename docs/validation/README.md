@@ -64,13 +64,67 @@ Windows guest, Neutron or live Identity. The independent HTTP-filter tests can
 run inside a disposable Linux environment with nginx/OpenSSL; they exercise
 normalized aliases, methods and WebSocket handling against a real TLS upstream.
 
+## Kubernetes target harness
+
+For the shared Latch grant API/CLI and protected-file test provider, run:
+
+```sh
+python3 scripts/kubernetes_grant_poc.py
+```
+
+This validates private kubeconfigs, per-grant RBAC, overlapping grants, active
+watch revocation, real proxy-token replacement, expiry, restart recovery and
+recording attribution. It shares the isolated project below and uses synthetic
+Identity actors plus a test-only privileged controller. See the
+[API/CLI grant report](reports/2026-12-09-kubernetes-grants.md).
+
+To add a disposable workload node and validate native exec, attach and
+port-forward, including active expiry/revocation and persisted audit evidence:
+
+```sh
+python3 scripts/kubernetes_grant_poc.py --streaming
+# Reuse the built images:
+python3 scripts/kubernetes_streaming_poc.py
+python3 scripts/kubernetes_tty_poc.py
+docker compose -f compose.kubernetes-poc.yaml --profile streaming down
+```
+
+Run on the disposable Linux Docker host: this profile requires a privileged k3s
+worker. The [streaming report](reports/2026-12-09-kubernetes-streaming.md) records
+results and recording limits. The [fixture guide](../lab/kubernetes-target-poc.md#streaming-grant-acceptance)
+describes networking, evidence and cleanup. Do not run these harnesses concurrently.
+
+For retained TTY recordings, the separate
+[browser replay procedure](../lab/kubernetes-target-poc.md#browser-replay-acceptance)
+uses Playwright and installed Chrome to check playback, resize, seeking and
+session attribution. It needs the original `grants/tty-results.json` and gateway
+recording volume, with only the gateway running.
+
+The isolated [Kubernetes target POC](../lab/kubernetes-target-poc.md) exercises
+Warpgate 0.31.1 against a real API-only k3s cluster:
+
+```sh
+python3 scripts/kubernetes_poc.py
+# Optional matching client path:
+python3 scripts/kubernetes_poc.py --no-build --kubectl /path/to/kubectl
+python3 scripts/kubernetes_poc.py --down
+```
+
+It checks per-user namespace RBAC, native kubectl/watch traffic, request recordings,
+cluster audit attribution, explicit revoke and expiring assignments. It creates
+and removes synthetic identities and RBAC objects; this is separate from Latch's
+production grant API. See the [2026-12-08 report](reports/2026-12-08-warpgate-kubernetes-poc.md)
+for results and limits.
+
 ## Windows first boot and acceptance
 
 The [vendor-data guide](../guides/vendor-data.md) documents the Windows launch-time
 user-data renderer and stock ConfigDriveService/elevated UserDataPlugin.
 CA-only SSH requires public CA trust; no fixed target password is preseeded.
-Optional trusted CLI RDP PFX delivery contains TLS private material and needs
-protected launch artifacts. Windows uses config-drive user_data, including
+RDP service, NLA/TLS, certificate binding and firewall policy are preconfigured
+by the target operator; bootstrap validates local readiness read-only. API and
+CLI payloads contain public configuration only; no PFX delivery is supported.
+Windows uses config-drive user_data, including
 Nova-backed Ironic nodes without HTTP metadata; stock Windows does not consume
 the API's vendor_data2.json envelope.
 Verify a fresh bootstrap marker and `-ValidateOnly`, not just user-data DONE. Offline tests execute the PowerShell
@@ -85,6 +139,13 @@ explicitly preconfigured reachability does not test that adapter path.
 
 ## Recorded evidence
 
+- [Kubernetes TTY browser replay](reports/2026-12-10-kubernetes-replay.md): 61 browser checks across four retained exec/attach recordings; playback, resize/seek restoration and per-grant session attribution.
+- [Kubernetes interactive TTY exec and attach](reports/2026-12-09-kubernetes-tty.md): remote terminal allocation/resize, Ctrl-C, persisted terminal input/output and dimensions, active expiry/revocation and grant isolation.
+- [Windows SSH deployment — 2026-12-09](reports/2026-12-09-windows-ssh.md): real Identity, Windows Server first boot, pinned CA-only SSH, temporary standard actor, recording and completed cleanup; full RDP/lifecycle acceptance remains pending.
+- [Kubernetes exec, attach and port-forward](reports/2026-12-09-kubernetes-streaming.md): 71 live streaming checks, RBAC, audit/terminal recording and active expiry/revocation; port-forward payload recording is unsupported.
+- [Kubernetes API/CLI grants](reports/2026-12-09-kubernetes-grants.md): real-cluster acceptance through the test credential provider; Cloud Environments remains deferred.
+
+- [Warpgate 0.31.1 and Kubernetes target POC — 2026-12-08](reports/2026-12-08-warpgate-kubernetes-poc.md): 26 live Kubernetes checks, database migration, seven gateway integration tests and the 474-test unit suite; Latch Kubernetes grant integration remains future work.
 - [Project checkpoint — 2026-12-07](reports/2026-12-07-project-checkpoint.md): full offline suite and documentation checks passed; production durability decisions are documented requirements, and live acceptance limits remain explicit.
 - [CLI separation and live acceptance — 2026-12-05](reports/2026-12-05-cli-and-live-acceptance.md): both installed commands and offline checks passed; fresh Linux config-drive boot verified; Identity and Windows acceptance remain incomplete.
 - [Documentation audit — 2026-12-04](reports/2026-12-04-documentation-audit.md): repository-wide documentation checks, confirmed corrections and remaining limits; not live acceptance.

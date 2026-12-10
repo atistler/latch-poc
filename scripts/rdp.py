@@ -1,7 +1,7 @@
 """Prepare native RDP connections without placing passwords in argv or .rdp files.
 
-Clients prompt for the gateway password. The actor can read it from the private
-credential file; Latch never prints or copies it into a shared clipboard.
+FreeRDP receives the gateway password on a private stdin pipe. Other clients
+prompt for it; Latch never prints it or copies it into a shared clipboard.
 """
 import json
 import os
@@ -38,7 +38,10 @@ def client_command(connection, host, port, username):
     for name in ('xfreerdp3', 'xfreerdp', 'sdl-freerdp'):
         executable = shutil.which(name)
         if executable:
-            return [executable, '/v:' + host + ':' + str(port), '/u:' + username, '/sec:nla']
+            # The pinned gateway accepts viewer TLS and authenticates credentials
+            # itself; its separate connection to Windows requires NLA.
+            return [executable, '/v:' + host + ':' + str(port), '/u:' + username,
+                    '/sec:tls', '/from-stdin:force']
     return None
 
 
@@ -77,7 +80,7 @@ def connect(state, grant, credentials):
     _write(connection, '\n'.join((
         'full address:s:' + address + ':' + str(port), 'username:s:' + username,
         'prompt for credentials:i:1', 'authentication level:i:2',
-        'enablecredsspsupport:i:1', 'redirectclipboard:i:0',
+        'enablecredsspsupport:i:0', 'redirectclipboard:i:0',
         'redirectprinters:i:0', 'drivestoredirect:s:', '')))
     _write(secret_file, json.dumps(credentials) + '\n')
     print('RDP connection: ' + str(connection))
@@ -85,7 +88,12 @@ def connect(state, grant, credentials):
     print('Trust the lab gateway issuing CA in your native client; verify its identity before connecting.')
     command = client_command(connection, address, port, username)
     if command:
-        subprocess.run(command, check=True)
+        if '/from-stdin:force' in command:
+            # TLS-only viewer authentication does not trigger FreeRDP's NLA
+            # password prompt. Force the stdin read without exposing argv/env.
+            subprocess.run(command, check=True, input=password + '\n', text=True)
+        else:
+            subprocess.run(command, check=True)
     else:
         print('No supported native RDP client found. Open the prepared connection in a native RDP client; the grant remains valid.')
     return {'connection': connection, 'credentials': secret_file, 'launched': command is not None}

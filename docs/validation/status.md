@@ -1,7 +1,78 @@
 # Current validation status
 
+The [Windows RDP account report](reports/2026-12-10-windows-rdp-accounts.md)
+records deployed Identity-based shared SSH/RDP accounts and a real native RDP
+login as `adam2444`. The gateway session closed about one second after expiry;
+all Windows grants subsequently reached `revoked` with no retained credential
+files. The targeted Python suite ran 72 tests (one skipped), and all 35
+PowerShell account checks passed. A usable desktop, live SSH/RDP overlap and
+recording playback remain unverified: Windows stalled during profile setup.
+Internal Identity token retrieval subsequently recovered; live validation of the
+latest cleanup fix remains pending.
+
+The [Kubernetes browser replay report](reports/2026-12-10-kubernetes-replay.md)
+records 61 passing Playwright/Chrome checks against four retained TTY exec/attach
+recordings after revoke/expiry. Normal playback, ordered terminal dimensions,
+forward/backward seeking, pause and viewport resize passed. Session pages retain
+per-grant usernames and workload metadata; Latch grant evidence maps those
+usernames to the synthetic actor. This does not validate a friendly actor name
+in the replay UI, production Identity, audit retention or other browsers.
+
+The [Kubernetes TTY report](reports/2026-12-09-kubernetes-tty.md) records 92 passing
+live checks for interactive exec and attach through Latch grants: remote terminal
+allocation, three terminal sizes, Ctrl-C recovery, persisted input/output and
+resize events, RBAC denials, independent cluster audit, active expiry/revocation
+and surviving control grants. The attached pod stayed healthy without restart.
+This extends the non-TTY streaming acceptance below; production
+networking, Identity and HA remain outside this fixture.
+
+The [Windows SSH deployment report](reports/2026-12-09-windows-ssh.md) records
+real internal Identity authentication, Windows Server 2025 x64 first boot,
+CA-only SSH through pinned gateway/target keys, a temporary standard actor,
+replayable recording and completed grant cleanup. This supersedes the earlier
+Identity-token and Windows-SSH pending statements below for this local target.
+Native RDP authentication is covered by the later report above. Desktop
+acceptance, cloud-image/config-drive deployment and the full Windows lifecycle
+acceptance matrix remain pending.
+
+The [Kubernetes streaming report](reports/2026-12-09-kubernetes-streaming.md)
+records 71 passing live checks for native kubectl exec, attach and port-forward
+through Latch-managed grants and Warpgate 0.31.1. Readonly RBAC denials, operator
+streams, persisted audit attribution, terminal output recording, expiry and
+explicit revocation passed. Active forwarded TCP connections closed, cached
+credentials failed, and other grants' streams survived. Port-forward payloads
+are not recorded. This used WebSocket streams without a TTY in an isolated k3s
+worker fixture; production networking, Identity, HA and recording retention
+remain outside that acceptance.
+
+The [Kubernetes grant report](reports/2026-12-09-kubernetes-grants.md) records
+25 passing real-cluster API/CLI checks: per-grant namespace RBAC, private native
+kubectl configuration, upstream token replacement, expiry, active-watch revoke,
+overlapping grants, durable restart/retry and recording attribution. This uses
+synthetic Identity actors and a test-only controller/provider. Cloud Environments,
+production controller bootstrap and HA remain deferred
+or unvalidated. This supersedes the earlier API/CLI integration limitation below.
+The accompanying unit suite ran 498 tests: 492 passed and six skipped.
+
+The [2026-12-08 Warpgate/Kubernetes report](reports/2026-12-08-warpgate-kubernetes-poc.md)
+records the upgrade to Warpgate 0.31.1 and 26 passing checks against a real API-only
+k3s cluster: per-user RBAC, recorded requests, cluster audit attribution, cached
+credential denial and automatic watch termination on revoke/expiry. The disposable
+0.30.2-to-0.31.1 database migration and seven existing gateway integration tests
+passed. The unit suite ran 474 tests, with 468 passed and six skipped. This is an
+isolated target POC; its original scope excludes the subsequent Latch grant
+integration. Streaming operations are covered by the later report above;
+production recovery/retention remain unvalidated.
+
+The [2026-12-07 preconfigured Windows RDP report](reports/2026-12-07-preconfigured-windows-rdp.md)
+records the current bootstrap scope: RDP is externally configured and checked
+read-only; config-drive PFX delivery is removed. The full suite ran 474 tests,
+with 468 passed and six skipped; the separate PowerShell account fixture passed
+29 checks. Seven disposable OpenBao/OpenSSH/Warpgate/nginx integration tests also
+passed. Live Windows Server acceptance remains pending.
+
 The [2026-12-05 CLI and live-acceptance report](reports/2026-12-05-cli-and-live-acceptance.md)
-records the latest checks: the `latch`/`latch-lab` split was built, installed and
+records the earlier CLI/live checks: the `latch`/`latch-lab` split was built, installed and
 checked from outside the checkout; 472 offline tests ran, with 466 passed and six
 skipped. Live OpenStack health and a separate Linux config-drive first boot
 passed. A synthetic-actor component run established overlapping Linux SSH sessions
@@ -18,8 +89,10 @@ and remaining acceptance requirements. Real Windows first boot, CA-only SSH and 
 temporary SSH/RDP account cleanup/sweep, and the updated full Lima/Nova/Identity
 workflow are not yet live validated. Current Windows uses CA-only SSH and
 per-grant temporary RDP accounts; earlier fixed-password evidence does not validate
-this design. Optional OpenStack-managed Windows networking and trusted config-drive
-PFX delivery also require real target acceptance.
+this design. Optional OpenStack-managed Windows networking and bootstrap's
+read-only validation of preconfigured RDP also require real target acceptance.
+RDP listener, certificate and firewall provisioning are external prerequisites;
+config-drive PFX delivery is no longer supported.
 
 The following dated results describe earlier deployed versions. They establish
 historical evidence only, not acceptance of subsequent code changes.

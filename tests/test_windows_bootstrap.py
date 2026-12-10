@@ -10,6 +10,50 @@ import unittest
 
 @unittest.skipUnless(shutil.which('pwsh'), 'PowerShell is required for bootstrap validation')
 class WindowsBootstrapChecks(unittest.TestCase):
+    def test_preconfigured_rdp_is_validated_without_changes(self):
+        fixture = r'''
+        function Get-ItemProperty { param($LiteralPath, $Name)
+            if ($LiteralPath -ne 'HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server') { throw 'Wrong registry key' }
+            if ($script:scenario -eq 'missing-setting') { return [pscustomobject]@{} }
+            [pscustomobject]@{fDenyTSConnections=$(if($script:scenario -eq 'disabled'){1}else{0})}
+        }
+        function Get-CimInstance {
+            $listener=[pscustomobject]@{UserAuthenticationRequired=1;SecurityLayer=2;MinEncryptionLevel=3;SSLCertificateSHA1Hash=('A'*40)}
+            switch($script:scenario) {
+                'no-listener' { return }
+                'no-nla' { $listener.UserAuthenticationRequired=0 }
+                'no-tls' { $listener.SecurityLayer=1 }
+                'weak-encryption' { $listener.MinEncryptionLevel=1 }
+                'wrong-binding' { $listener.SSLCertificateSHA1Hash='B'*40 }
+                'missing-binding' { $listener.SSLCertificateSHA1Hash=$null }
+            }
+            $listener
+        }
+        function Get-Service { [pscustomobject]@{Status=$(if($script:scenario -eq 'stopped'){'Stopped'}else{'Running'})} }
+        function Get-Item { param($LiteralPath)
+            if ($LiteralPath -ne ('Cert:\LocalMachine\My\'+('A'*40))) { throw 'Wrong certificate' }
+            $cert=[pscustomobject]@{
+                HasPrivateKey=($script:scenario -ne 'no-key'); NotBefore=(Get-Date).AddDays(-1);
+                NotAfter=$(if($script:scenario -eq 'expired'){(Get-Date).AddDays(-1)}else{(Get-Date).AddDays(1)});
+                # Windows PowerShell's EnhancedKeyUsageRepresentation.ObjectId is a string.
+                EnhancedKeyUsageList=@([pscustomobject]@{ObjectId=$(if($script:scenario -eq 'wrong-eku'){'1.2.3'}else{'1.3.6.1.5.5.7.3.1'})});
+                Extensions=@([pscustomobject]@{Oid=[pscustomobject]@{Value='2.5.29.17'};RawData=[byte[]](0x30,6,0x87,4,100,64,10,121)})
+            }
+            $cert | Add-Member ScriptMethod Verify { return ($script:scenario -ne 'untrusted') }
+            $cert
+        }
+        function Set-ItemProperty { throw 'RDP must be preconfigured' }
+        function Set-CimInstance { throw 'RDP must be preconfigured' }
+        function Set-Service { throw 'RDP must be preconfigured' }
+        function Restart-Service { throw 'RDP must be preconfigured' }
+        function Import-Certificate { throw 'RDP must be preconfigured' }
+        '''
+        self.check_cases(fixture, "Assert-LatchRdpPrerequisites -Name '100.64.10.121' -Thumbprint ('A'*40)", [
+            ('valid', True), ('disabled', False), ('missing-setting', False), ('no-listener', False),
+            ('no-nla', False), ('no-tls', False), ('weak-encryption', False), ('wrong-binding', False),
+            ('missing-binding', False), ('stopped', False), ('no-key', False), ('expired', False),
+            ('wrong-eku', False), ('untrusted', False)])
+
     def test_legacy_standing_actor_is_only_disabled_when_owned(self):
         fixture=r'''
         $script:disabled=$false
@@ -119,7 +163,8 @@ class WindowsBootstrapChecks(unittest.TestCase):
         fixture = '''
         function Get-NetFirewallRule { param($Name, $PolicyStore)
             if ($PolicyStore -ne 'ActiveStore') { throw 'Effective policy store required' }
-            if ($script:scenario -eq 'missing' -and $Name -eq 'Latch-Windows-RDP') { return }
+            if ($Name -ne 'Latch-Windows-SSH') { throw 'RDP firewall is externally managed' }
+            if ($script:scenario -eq 'missing') { return }
             $rule = [pscustomobject]@{Name=$Name; Enabled='True'; Direction='Inbound'; Action='Allow'; Profile='Any'}
             if ($script:scenario -eq 'disabled') { $rule.Enabled='False' }
             if ($script:scenario -eq 'outbound') { $rule.Direction='Outbound' }
@@ -144,9 +189,6 @@ class WindowsBootstrapChecks(unittest.TestCase):
                 if($InputObject.Name -eq 'Latch-Windows-SSH') { $addresses+= '192.0.2.20/32' }
                 if($script:scenario -eq 'any-source') { $addresses=@('Any') }
                 if($script:scenario -eq 'extra-source') { $addresses+= '198.51.100.1' }
-                if($script:scenario -eq 'rdp-management' -and $InputObject.Name -eq 'Latch-Windows-RDP') {
-                    $addresses+= '192.0.2.20'
-                }
                 [pscustomobject]@{RemoteAddress=$addresses}
             }
         }
@@ -154,8 +196,7 @@ class WindowsBootstrapChecks(unittest.TestCase):
         self.check_cases(fixture, "Assert-LatchManagedFirewallRules -GatewaySources @('192.0.2.10/32') -ManagementSources @('192.0.2.20')", [
             ('valid', True), ('missing', False), ('disabled', False), ('outbound', False),
             ('blocked', False), ('profile', False), ('duplicate', False), ('extra-port', False),
-            ('range', False), ('udp', False), ('any-source', False), ('extra-source', False),
-            ('rdp-management', False)])
+            ('range', False), ('udp', False), ('any-source', False), ('extra-source', False)])
 
     def test_ssh_syntax_and_effective_account_configuration_are_checked(self):
         fixture = '''

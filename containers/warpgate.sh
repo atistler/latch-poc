@@ -1,6 +1,9 @@
 #!/bin/bash
 set -euo pipefail
 umask 077
+if [[ ${LATCH_KUBERNETES_ENABLE:-false} == true ]]; then
+    update-ca-certificates >/dev/null
+fi
 # Keep ingress and service management routes. The
 # gateway must not offer an alternate route into the tenant network.
 while ip route del default 2>/dev/null; do :; done

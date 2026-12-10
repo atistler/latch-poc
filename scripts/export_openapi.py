@@ -27,7 +27,7 @@ def application_schemas():
           'description': 'Network device target adapter on Docker service management'}),
         (server_app(object()).openapi(),
          {'url': 'http://server-api:8320',
-          'description': 'Linux and Windows target adapter on Docker service management'}),
+          'description': 'Linux, Windows and Kubernetes target adapters on Docker service management'}),
     ]
 
 

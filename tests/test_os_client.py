@@ -109,7 +109,23 @@ class RDPPreparation(unittest.TestCase):
         self.assertEqual(json.loads(result['credentials'].read_text()), self.credentials)
         self.assertNotIn(self.credentials['password'], result['connection'].read_text())
         self.assertIn('authentication level:i:2', result['connection'].read_text())
+        self.assertIn('enablecredsspsupport:i:0', result['connection'].read_text())
         self.assertNotIn(self.credentials['password'], str(run.call_args))
+        self.assertNotIn(self.credentials['password'], str(print_.call_args_list))
+
+    def test_freerdp_uses_gateway_tls_and_default_certificate_verification(self):
+        with patch.object(self.rdp.platform, 'system', return_value='Linux'), \
+             patch.object(self.rdp.shutil, 'which', side_effect=lambda name: '/bin/xfreerdp' if name == 'xfreerdp' else None):
+            command = self.rdp.client_command(Path('connection.rdp'), 'localhost', 9203, 'grant:target')
+        self.assertEqual(command, ['/bin/xfreerdp', '/v:localhost:9203', '/u:grant:target', '/sec:tls', '/from-stdin:force'])
+
+    def test_freerdp_receives_password_only_through_stdin(self):
+        command = ['/bin/xfreerdp', '/sec:tls', '/from-stdin:force']
+        with patch.object(self.rdp, 'client_command', return_value=command), \
+             patch.object(self.rdp.subprocess, 'run') as run, patch('builtins.print') as print_:
+            self.rdp.connect(self.state, self.grant, self.credentials)
+        run.assert_called_once_with(command, check=True, input=self.credentials['password'] + '\n', text=True)
+        self.assertNotIn(self.credentials['password'], str(command))
         self.assertNotIn(self.credentials['password'], str(print_.call_args_list))
 
     def test_missing_client_prepares_files_and_keeps_grant_valid(self):
