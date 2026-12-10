@@ -1,5 +1,5 @@
 <#
-Per-grant RDP and shared actor SSH accounts. Install with SYSTEM/Administrators-only write access.
+Shared Identity actor SSH/RDP accounts, plus legacy RDP cleanup. Install with SYSTEM/Administrators-only write access.
 SSH invokes this script with bounded JSON on stdin; SYSTEM invokes -Sweep.
 Dot-source to test the state machine with Windows boundaries replaced.
 #>
@@ -46,6 +46,8 @@ function Assert-LatchRdpRequest {
     elseif ($operation -ceq 'ensure') { $fields=@('operation','grant_id','username','expires_at','password') }
     elseif ($operation -ceq 'release') { $fields=@('operation','grant_id','username','expires_at') }
     elseif ($operation -cin @('ensure_ssh','release_ssh')) { $fields=@('operation','grant_id','actor_id','username','expires_at') }
+    elseif ($operation -ceq 'ensure_rdp') { $fields=@('operation','grant_id','actor_id','username','expires_at','password') }
+    elseif ($operation -ceq 'release_rdp') { $fields=@('operation','grant_id','actor_id','username','expires_at') }
     else { throw 'Invalid operation' }
     if ($Request.Count -ne $fields.Count) { throw 'Invalid fields' }
     foreach ($field in $Request.Keys) { if ($fields -cnotcontains $field) { throw 'Invalid field' } }
@@ -53,7 +55,7 @@ function Assert-LatchRdpRequest {
     $id = [guid]::Empty
     if ($Request['grant_id'] -isnot [string] -or -not [guid]::TryParseExact($Request['grant_id'], 'D', [ref]$id) -or
         $Request['grant_id'] -cne $id.ToString('D') -or $id -eq [guid]::Empty) { throw 'Invalid grant' }
-    if ($operation.EndsWith('_ssh')) {
+    if ($operation.EndsWith('_ssh') -or $operation.EndsWith('_rdp')) {
         if ($Request['actor_id'] -isnot [string] -or $Request['actor_id'] -cnotmatch '^[\x20-\x7e]{1,255}$') { throw 'Invalid actor' }
         $username=$Request['username']
         if ($username -isnot [string] -or $username -cnotmatch '^[a-z][a-z0-9_-]{0,19}$' -or
@@ -63,7 +65,7 @@ function Assert-LatchRdpRequest {
         if ($Request['username'] -isnot [string] -or $Request['username'] -cne $username) { throw 'Invalid username' }
     }
     if ($Request['expires_at'] -isnot [long] -or $Request['expires_at'] -lt 1 -or $Request['expires_at'] -gt 253402300799L) { throw 'Invalid expiry' }
-    if ($operation -ceq 'ensure') {
+    if ($operation -cin @('ensure','ensure_rdp')) {
         if ($Request['password'] -isnot [string] -or $Request['password'].Length -lt 16 -or
             $Request['password'].Length -gt 256 -or $Request['password'] -match '[\x00-\x1f\x7f]') { throw 'Invalid password' }
     }
@@ -171,7 +173,7 @@ function Read-LatchRdpLease {
     $request.Add('operation','release');$request.Add('grant_id',$record.grant_id);$request.Add('username',$record.username);$request.Add('expires_at',[long]$record.expires_at)
     Assert-LatchRdpRequest $request
     if ($record.version -ne 1 -or $record.state -cnotin @('creating','active','releasing','released') -or
-        $record.marker -cnotmatch ('^Latch RDP '+[regex]::Escape($record.grant_id)+' [0-9a-f]{32}$') -or
+        $record.marker -cnotmatch ('^Latch RDP (?:'+[regex]::Escape($record.grant_id)+' )?[0-9a-f]{32}$') -or
         ($record.sid -ne '' -and $record.sid -cnotmatch '^S-1-5-21-(?:[0-9]+-){3}[0-9]+$') -or
         [IO.Path]::GetFileName($Path) -cne ($record.grant_id+'.json')) { throw 'Invalid lease state' }
     return $record
@@ -311,16 +313,18 @@ function Read-LatchSshActor {
     $fields=@('version','actor_id','username','marker','sid','state','leases')
     if (@($actor.PSObject.Properties).Count -ne $fields.Count) { throw 'Invalid SSH state' }
     foreach($property in $actor.PSObject.Properties) { if ($fields -cnotcontains $property.Name) { throw 'Invalid SSH state' } }
-    if ($actor.version -ne 1 -or $actor.state -cnotin @('creating','active','releasing','released') -or
+    if ($actor.version -notin @(1,2) -or $actor.state -cnotin @('creating','active','releasing','released') -or
         $actor.marker -cnotmatch '^Latch SSH [0-9a-f]{32}$' -or ($actor.sid -ne '' -and $actor.sid -cnotmatch '^S-1-5-21-(?:[0-9]+-){3}[0-9]+$') -or
         [IO.Path]::GetFileName($Path) -cne ('ssh-'+$actor.username+'.json') -or @($actor.leases).Count -lt 1) { throw 'Invalid SSH state' }
     $seen=@{}
     foreach($lease in @($actor.leases)) {
-        if (@($lease.PSObject.Properties).Count -ne 3 -or @($lease.PSObject.Properties.Name | Where-Object {$_ -cnotin @('grant_id','expires_at','state')}).Count -or $lease.state -cnotin @('creating','active','releasing','released')) { throw 'Invalid SSH lease' }
+        if ($actor.version -eq 1) { $lease | Add-Member -NotePropertyName transport -NotePropertyValue ssh }
+        if (@($lease.PSObject.Properties).Count -ne 4 -or @($lease.PSObject.Properties.Name | Where-Object {$_ -cnotin @('grant_id','expires_at','state','transport')}).Count -or $lease.transport -cnotin @('ssh','rdp') -or $lease.state -cnotin @('creating','active','releasing','released')) { throw 'Invalid actor lease' }
         $request=ConvertFrom-LatchRdpRequest (@{operation='release_ssh';grant_id=$lease.grant_id;actor_id=$actor.actor_id;username=$actor.username;expires_at=$lease.expires_at} | ConvertTo-Json -Compress)
         Assert-LatchRdpRequest $request
         if ($seen.ContainsKey($lease.grant_id)) { throw 'Duplicate SSH grant' };$seen[$lease.grant_id]=$true
     }
+    $actor.version=2
     return $actor
 }
 function Write-LatchSshActor {
@@ -339,14 +343,18 @@ function Get-LatchSshAdmissionGroup {
     return $group
 }
 function Set-LatchSshLocalAccount {
-    param([string]$Username,[long]$ExpiresAt)
-    $admission=Get-LatchSshAdmissionGroup
+    param([string]$Username,[long]$ExpiresAt,[bool]$Ssh=$true,[bool]$Rdp=$false,[string]$Password='')
     $account=Get-LocalUser -Name $Username -ErrorAction Stop
-    # Configure expiry and remove privileged/RDP memberships before admission.
+    # Membership is the union of unexpired protocol entitlements, never admin.
     Set-LocalUser -Name $Username -AccountExpires ([DateTimeOffset]::FromUnixTimeSeconds($ExpiresAt).UtcDateTime) -UserMayChangePassword $false -ErrorAction Stop
-    $allowed=@('S-1-5-32-545',$admission.SID.Value)
-    $openSsh=Get-LocalGroup -Name 'OpenSSH Users' -ErrorAction SilentlyContinue
-    if ($openSsh) { $allowed+= $openSsh.SID.Value }
+    if ($Password -ne '') { Set-LocalUser -Name $Username -Password (ConvertTo-SecureString -String $Password -AsPlainText -Force) -ErrorAction Stop }
+    $allowed=@('S-1-5-32-545')
+    if ($Rdp) { $allowed+='S-1-5-32-555' }
+    if ($Ssh) {
+        $admission=Get-LatchSshAdmissionGroup;$allowed+=$admission.SID.Value
+        $openSsh=Get-LocalGroup -Name 'OpenSSH Users' -ErrorAction SilentlyContinue
+        if ($openSsh) { $allowed+= $openSsh.SID.Value }
+    }
     foreach($group in Get-LocalGroup -ErrorAction Stop) {
         if (@(Get-LocalGroupMember -Group $group -ErrorAction Stop | Where-Object {$_.SID.Value -eq $account.SID.Value}).Count -and $group.SID.Value -notin $allowed) {
             Remove-LocalGroupMember -Group $group -Member $account -ErrorAction Stop
@@ -360,10 +368,22 @@ function Set-LatchSshLocalAccount {
 function Get-LatchSshProcesses {
     # Protected OS processes can deny owner queries. They cannot be owned by a
     # standard actor. Only an exact successful SID query admits termination.
-    foreach($process in Get-CimInstance -ClassName Win32_Process -ErrorAction Stop) {
-        $owner=Invoke-CimMethod -InputObject $process -MethodName GetOwnerSid -ErrorAction Stop
+    foreach($process in Get-CimInstance -ClassName Win32_Process -Filter 'SessionId=0' -ErrorAction Stop) {
+        # Exclude interactive processes before querying ownership. A disconnected
+        # RDP process can reject that query and must not block SSH cleanup.
+        if ($process.SessionId -ne 0) { continue }
+        try { $owner=Invoke-CimMethod -InputObject $process -MethodName GetOwnerSid -ErrorAction Stop }
+        catch {
+            # Short-lived service processes may exit after enumeration. Ignore
+            # only a confirmed absence; an existing or reused PID fails closed.
+            if (-not (Get-CimInstance -ClassName Win32_Process -Filter "ProcessId=$($process.ProcessId)" -ErrorAction Stop)) { continue }
+            throw
+        }
         if ($owner.ReturnValue -eq 0 -and $owner.Sid) { [pscustomobject]@{Id=$process.ProcessId;Sid=$owner.Sid} }
-        elseif ($owner.ReturnValue -notin @(2,3)) { throw 'Process ownership unavailable' }
+        elseif ($owner.ReturnValue -notin @(0,2,3)) {
+            if (-not (Get-CimInstance -ClassName Win32_Process -Filter "ProcessId=$($process.ProcessId)" -ErrorAction Stop)) { continue }
+            throw 'Process ownership unavailable'
+        }
     }
 }
 function Stop-LatchSshProcess {
@@ -372,7 +392,7 @@ function Stop-LatchSshProcess {
     if (-not $process) { return }
     $owner=Invoke-CimMethod -InputObject $process -MethodName GetOwnerSid -ErrorAction Stop
     # Recheck after enumeration so a reused PID never selects another actor.
-    if ($owner.ReturnValue -ne 0 -or $owner.Sid -cne $Sid) { throw 'Process owner changed' }
+    if ($owner.ReturnValue -ne 0 -or $owner.Sid -cne $Sid -or $process.SessionId -ne 0) { throw 'Process owner or session changed' }
     $result=Invoke-CimMethod -InputObject $process -MethodName Terminate -ErrorAction Stop
     if ($result.ReturnValue -ne 0) { throw 'Process termination failed' }
 }
@@ -391,7 +411,18 @@ function Close-LatchSshLease {
     if ($Lease.state -ceq 'released') { return }
     $Lease.state='releasing';Write-LatchSshActor $Actor
     $peers=@($Actor.leases | Where-Object {$_.state -cin @('creating','active') -and $_.expires_at -gt (Get-LatchRdpNow)})
-    if ($peers.Count) { $Lease.state='released';Write-LatchSshActor $Actor;return }
+    if ($peers.Count) {
+        $account=Get-LatchRdpLocalAccount $Actor.username
+        if (-not $account) {throw 'Owned actor account missing'}
+        Assert-LatchRdpOwnedAccount $Actor $account
+        $ssh=@($peers | Where-Object {$_.transport -ceq 'ssh'}).Count -gt 0
+        $rdp=@($peers | Where-Object {$_.transport -ceq 'rdp'}).Count -gt 0
+        $expiry=($peers | Measure-Object expires_at -Maximum).Maximum
+        Set-LatchSshLocalAccount $Actor.username ([long]$expiry) $ssh $rdp
+        if ($Lease.transport -ceq 'rdp' -and -not $rdp) {Disconnect-LatchRdpSessions $Actor.username $Actor.sid}
+        if ($Lease.transport -ceq 'ssh' -and -not $ssh) {Stop-LatchSshProcesses $Actor.sid}
+        $Lease.state='released';Write-LatchSshActor $Actor;return
+    }
     $Actor.state='releasing';Write-LatchSshActor $Actor
     $account=Get-LatchRdpLocalAccount $Actor.username
     if ($account) {
@@ -399,7 +430,12 @@ function Close-LatchSshLease {
         if ($Actor.sid -eq '') {$Actor.sid=$account.Sid;Write-LatchSshActor $Actor}
         Disable-LatchRdpLocalAccount $Actor.username
     }
-    if ($Actor.sid -ne '') { Stop-LatchSshProcesses $Actor.sid }
+    if ($Actor.sid -ne '') {
+        if (@($Actor.leases | Where-Object {$_.transport -ceq 'rdp'}).Count) {Disconnect-LatchRdpSessions $Actor.username $Actor.sid}
+        # A released SSH lease has already completed its process cleanup. RDP
+        # final release must not repeat that scan across unrelated OS processes.
+        if (@($Actor.leases | Where-Object {$_.transport -ceq 'ssh' -and $_.state -cne 'released'}).Count) {Stop-LatchSshProcesses $Actor.sid}
+    }
     if ($account) { Remove-LatchRdpLocalAccount $Actor.username }
     foreach($item in $Actor.leases) { $item.state='released' }
     $Actor.state='released';Write-LatchSshActor $Actor
@@ -407,6 +443,8 @@ function Close-LatchSshLease {
 function Invoke-LatchSshOperation {
     param($Request)
     $now=Get-LatchRdpNow;$actor=$null;$lease=$null
+    $transport=$Request['operation'].Split('_')[1]
+    $ensure=$Request['operation'].StartsWith('ensure_')
     foreach($file in @(Get-ChildItem -LiteralPath $script:LatchRdpStatePath -Filter 'ssh-*.json' -File -ErrorAction Stop)) {
         $other=Read-LatchSshActor $file.FullName
         if (($other.username -ceq $Request['username']) -or ($other.actor_id -ceq $Request['actor_id'])) {
@@ -415,38 +453,38 @@ function Invoke-LatchSshOperation {
         }
         foreach($item in $other.leases) {
             if ($item.grant_id -ceq $Request['grant_id']) {
-                if ($other.username -cne $Request['username'] -or $other.actor_id -cne $Request['actor_id'] -or $item.expires_at -ne $Request['expires_at']) { throw 'SSH grant conflict' }
+                if ($other.username -cne $Request['username'] -or $other.actor_id -cne $Request['actor_id'] -or $item.expires_at -ne $Request['expires_at'] -or $item.transport -cne $transport) { throw 'Actor grant conflict' }
                 $lease=$item
             }
         }
     }
-    if ($Request['operation'] -ceq 'ensure_ssh' -and $Request['expires_at'] -le $now) {
+    if ($ensure -and $Request['expires_at'] -le $now) {
         if ($lease -and $lease.state -cne 'released') {Close-LatchSshLease $actor $lease};throw 'SSH lease expired'
     }
-    if (-not $lease -and $Request['operation'] -ceq 'ensure_ssh' -and $Request['expires_at'] -gt $now+330) { throw 'SSH lease exceeds maximum TTL' }
+    if (-not $lease -and $ensure -and $Request['expires_at'] -gt $now+330) { throw 'Actor lease exceeds maximum TTL' }
     if (-not $actor) {
-        if ($Request['operation'] -ceq 'ensure_ssh' -and (Get-LatchRdpLocalAccount $Request['username'])) {throw 'Unmanaged account exists'}
-        $actor=[pscustomobject]@{version=1;actor_id=$Request['actor_id'];username=$Request['username'];marker=('Latch SSH '+[guid]::NewGuid().ToString('N'));sid='';state='released';leases=@()}
+        if ($ensure -and (Get-LatchRdpLocalAccount $Request['username'])) {throw 'Unmanaged account exists'}
+        $actor=[pscustomobject]@{version=2;actor_id=$Request['actor_id'];username=$Request['username'];marker=('Latch SSH '+[guid]::NewGuid().ToString('N'));sid='';state='released';leases=@()}
     }
     # A failed final cleanup must complete before any new lease can retain this
     # account. Persisting a new lease here would block its own cleanup retry.
-    if ($Request['operation'] -ceq 'ensure_ssh' -and $actor.state -ceq 'releasing') {throw 'SSH account cleanup incomplete'}
+    if ($ensure -and $actor.state -ceq 'releasing') {throw 'Actor account cleanup incomplete'}
     if (-not $lease) {
-        # Each fixed-schema lease is under 128 serialized bytes, including its
+        # Each fixed-schema lease is under 160 serialized bytes, including its
         # longest cleanup state. Retaining at most 4096 leaves nearly half of
         # the 1 MiB reader budget for SID/state transitions and future schema
         # overhead. This admission-only limit never blocks existing cleanup.
         if (@($actor.leases).Count -ge 4096 -or [Text.Encoding]::UTF8.GetByteCount(($actor | ConvertTo-Json -Compress -Depth 6)) -gt 786432) {throw 'SSH retained lease capacity reached'}
-        $lease=[pscustomobject]@{grant_id=$Request['grant_id'];expires_at=$Request['expires_at'];state='creating'}
+        $lease=[pscustomobject]@{grant_id=$Request['grant_id'];expires_at=$Request['expires_at'];state='creating';transport=$transport}
         $actor.leases=@($actor.leases)+@($lease)
-        if ($Request['operation'] -ceq 'release_ssh') { $lease.state='released';Write-LatchSshActor $actor;return }
+        if (-not $ensure) { $lease.state='released';Write-LatchSshActor $actor;return }
         if ($actor.state -ceq 'released') {
             if (Get-LatchRdpLocalAccount $actor.username) {throw 'Unexpected reserved account exists'}
             $actor.marker='Latch SSH '+[guid]::NewGuid().ToString('N');$actor.sid='';$actor.state='creating'
         }
         Write-LatchSshActor $actor
     }
-    if ($Request['operation'] -ceq 'release_ssh') {Close-LatchSshLease $actor $lease;return}
+    if (-not $ensure) {Close-LatchSshLease $actor $lease;return}
     if ($lease.state -cin @('releasing','released') -or $actor.state -ceq 'releasing') {throw 'SSH lease closed'}
     $account=Get-LatchRdpLocalAccount $actor.username
     if ($account) {Assert-LatchRdpOwnedAccount $actor $account}
@@ -461,8 +499,12 @@ function Invoke-LatchSshOperation {
         Assert-LatchRdpOwnedAccount $actor $account
     }
     $actor.sid=$account.Sid;Write-LatchSshActor $actor
-    $expiry=($actor.leases | Where-Object {$_.state -cin @('creating','active') -and $_.expires_at -gt $now} | Measure-Object expires_at -Maximum).Maximum
-    Set-LatchSshLocalAccount $actor.username ([long]$expiry)
+    $peers=@($actor.leases | Where-Object {$_.state -cin @('creating','active') -and $_.expires_at -gt $now})
+    $expiry=($peers | Measure-Object expires_at -Maximum).Maximum
+    $ssh=@($peers | Where-Object {$_.transport -ceq 'ssh'}).Count -gt 0
+    $rdp=@($peers | Where-Object {$_.transport -ceq 'rdp'}).Count -gt 0
+    $password=if ($transport -ceq 'rdp') {$Request['password']} else {''}
+    Set-LatchSshLocalAccount $actor.username ([long]$expiry) $ssh $rdp $password
     Enable-LatchRdpLocalAccount $actor.username
     $lease.state='active';$actor.state='active';Write-LatchSshActor $actor
 }
@@ -487,7 +529,7 @@ function Invoke-LatchRdpOperation {
         if ($incomplete) { throw 'Sweep incomplete' }
         return
     }
-    if ($Request['operation'].EndsWith('_ssh')) {Invoke-LatchSshOperation $Request;return}
+    if ($Request['operation'].EndsWith('_ssh') -or $Request['operation'].EndsWith('_rdp')) {Invoke-LatchSshOperation $Request;return}
     $path=Join-Path $script:LatchRdpStatePath ($Request['grant_id']+'.json')
     $lease=$null
     if (Test-Path -LiteralPath $path) {
@@ -496,7 +538,7 @@ function Invoke-LatchRdpOperation {
     }
     if ($Request['operation'] -ceq 'release') {
         if ($null -eq $lease) {
-            $lease=[pscustomobject]@{version=1;grant_id=$Request['grant_id'];username=$Request['username'];expires_at=$Request['expires_at'];marker=('Latch RDP '+$Request['grant_id']+' '+[guid]::NewGuid().ToString('N'));sid='';state='released'}
+            $lease=[pscustomobject]@{version=1;grant_id=$Request['grant_id'];username=$Request['username'];expires_at=$Request['expires_at'];marker=('Latch RDP '+[guid]::NewGuid().ToString('N'));sid='';state='released'}
             Write-LatchRdpLease $lease
         } else { Close-LatchRdpLease $lease }
         return
@@ -513,7 +555,9 @@ function Invoke-LatchRdpOperation {
             if ($other.username -ceq $Request['username']) { throw 'Username reserved' }
         }
         if ($null -ne (Get-LatchRdpLocalAccount $Request['username'])) { throw 'Unmanaged account exists' }
-        $lease=[pscustomobject]@{version=1;grant_id=$Request['grant_id'];username=$Request['username'];expires_at=$Request['expires_at'];marker=('Latch RDP '+$Request['grant_id']+' '+[guid]::NewGuid().ToString('N'));sid='';state='creating'}
+        # New-LocalUser limits Description to 48 characters. Keep the full
+        # random ownership nonce (42 characters total); grant_id is in the lease.
+        $lease=[pscustomobject]@{version=1;grant_id=$Request['grant_id'];username=$Request['username'];expires_at=$Request['expires_at'];marker=('Latch RDP '+[guid]::NewGuid().ToString('N'));sid='';state='creating'}
         Write-LatchRdpLease $lease
     }
     if ($lease.state -cin @('releasing','released')) { throw 'Lease closed' }

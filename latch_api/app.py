@@ -73,7 +73,9 @@ def create_app(bao=None, profile_revision=None, windows_profiles=None):
                            'output as config-drive user data instead. No custom image plugin or '
                            'guest HTTP metadata access is required. Tenant metadata cannot '
                            'override platform policy. Windows actor credentials are created on demand; '
-                           'the config-drive renderer can securely deliver the RDP TLS certificate.'),
+                           'RDP must already be enabled and configured on the target. Bootstrap validates '
+                           'local RDP readiness without changing its listener, certificate or firewall. '
+                           'API and config-drive payloads contain public configuration only.'),
               responses=error_responses(**{'503': 'The SSH CA is unavailable or invalid.'}))
     async def vendor_data(context: NovaContext):
         started = time.monotonic()

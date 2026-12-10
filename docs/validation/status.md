@@ -1,7 +1,25 @@
 # Current validation status
 
+The [Windows RDP account report](reports/2026-12-10-windows-rdp-accounts.md)
+records real Identity authentication, a usable native RDP desktop as `adam2444`
+and concurrent SSH with the same account SID. Gateway expiry closed both observed
+RDP sessions within a quarter second; all grants completed cleanup with no retained
+credential files. The full Windows lifecycle matrix and RDP recording playback
+remain unverified. The report separates this acceptance from earlier failed runs.
+
+The [Windows SSH deployment report](reports/2026-12-09-windows-ssh.md) records
+Windows Server 2025 first boot, CA-only SSH through pinned gateway/target keys,
+a temporary standard actor, replayable SSH recording and completed grant cleanup.
+This and the later RDP report supersede the older Identity-token and local Windows
+connectivity limitations below. Cloud-image/config-drive deployment and the full
+Windows lifecycle matrix remain pending.
+
+The [preconfigured Windows RDP report](reports/2026-12-07-preconfigured-windows-rdp.md)
+records the bootstrap contract: RDP is externally configured and checked read-only;
+config-drive PFX delivery is removed. See the newer desktop report for live results.
+
 The [2026-12-05 CLI and live-acceptance report](reports/2026-12-05-cli-and-live-acceptance.md)
-records the latest checks: the `latch`/`latch-lab` split was built, installed and
+records the earlier CLI/live checks: the `latch`/`latch-lab` split was built, installed and
 checked from outside the checkout; 472 offline tests ran, with 466 passed and six
 skipped. Live OpenStack health and a separate Linux config-drive first boot
 passed. A synthetic-actor component run established overlapping Linux SSH sessions
@@ -18,8 +36,10 @@ and remaining acceptance requirements. Real Windows first boot, CA-only SSH and 
 temporary SSH/RDP account cleanup/sweep, and the updated full Lima/Nova/Identity
 workflow are not yet live validated. Current Windows uses CA-only SSH and
 per-grant temporary RDP accounts; earlier fixed-password evidence does not validate
-this design. Optional OpenStack-managed Windows networking and trusted config-drive
-PFX delivery also require real target acceptance.
+this design. Optional OpenStack-managed Windows networking and bootstrap's
+read-only validation of preconfigured RDP also require real target acceptance.
+RDP listener, certificate and firewall provisioning are external prerequisites;
+config-drive PFX delivery is no longer supported.
 
 The following dated results describe earlier deployed versions. They establish
 historical evidence only, not acceptance of subsequent code changes.

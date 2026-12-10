@@ -7,6 +7,15 @@ Use a reachable x64 Windows Server standalone/member server. Domain controllers
 are unsupported because this workflow requires local accounts. No Windows media
 or evaluation VM is downloaded or created automatically.
 
+The [2026-12-09 deployment report](../validation/reports/2026-12-09-windows-ssh.md)
+records a deployed local target, `win-server-2025`, with real Identity-backed,
+recorded SSH through the gateway. It includes local VM lifecycle commands and
+the exact-IP OpenSSH compatibility workaround. The
+[RDP account report](../validation/reports/2026-12-10-windows-rdp-accounts.md)
+records deployed shared Identity-named SSH/RDP accounts and native RDP
+authentication as `adam2444`. A usable desktop and full native RDP acceptance
+remain pending.
+
 ## Prepare a Windows Server image
 
 If no suitable target exists, use the official
@@ -51,8 +60,9 @@ hides that page and skips OOBE. Review this behavior before using its automated
 Sysprep option; unattended initialization without a license step is not verified.
 
 On Apple Silicon, an x64 guest requires QEMU software emulation (TCG), not ARM
-hardware acceleration. Boot success and usable Windows desktop performance are
-unverified. Budget memory for both Windows and the running lab, plus disk space
+hardware acceleration. The local x64 target has booted successfully under TCG;
+commands are slow and usable native RDP desktop performance remains unverified.
+Budget memory for both Windows and the running lab, plus disk space
 for build, Glance and Nova copies. A suitable x64 host avoids this emulation
 constraint; a native RDP client is still required for acceptance.
 
@@ -71,11 +81,17 @@ procedure. Stock Windows does not execute the API's `vendor_data2.json` envelope
 
 Supply the SSH **public** CA in the trusted profile, gateway/management source
 CIDRs and target TLS identity. No account password is preseeded or stored in the
-OS API. Either preinstall the trusted RDP certificate/private key or use the
-renderer CLI's optional PFX/passphrase/CA delivery together. That rendered file
-and config drive contain TLS private material and must be kept private. No SSH
-CA private key or RDP account password belongs in user data. A fixed image-ID map
+OS API. RDP must already be enabled and correctly configured: running service,
+NLA/TLS listener, bound trusted certificate/private key, chain trust, service
+private-key permissions and source-restricted RDP firewall rules. Latch checks
+local RDP readiness without changing it. The renderer accepts no PFX/passphrase
+inputs; user data contains public configuration only. A fixed image-ID map
 does not itself provide per-target certificate issuance or identity selection.
+
+For the deployed Windows OpenSSH version, use exact IPs for gateway and
+management sources: CIDR entries in `AllowUsers` failed real authentication.
+An exact IP retains the firewall restriction of a single-host `/32`. Broader
+subnet patterns require separate Windows OpenSSH verification.
 
 For an existing target, copy both [bootstrap.ps1](../../scripts/windows/bootstrap.ps1)
 and [accounts.ps1](../../scripts/windows/accounts.ps1) into the same protected
@@ -84,8 +100,8 @@ directory. From an elevated console or independently verified management path:
 ```powershell
 $ca = Get-Content -LiteralPath C:\Provisioning\latch-user-ca.pub -Raw
 .\bootstrap.ps1 -SshCaPublicKey $ca `
-  -GatewaySources 192.0.2.10/32 `
-  -ManagementSources 192.0.2.20/32 `
+  -GatewaySources 192.0.2.10 `
+  -ManagementSources 192.0.2.20 `
   -RdpDnsName win-server.example.test `
   -RdpCertificateThumbprint REPLACE_WITH_INSTALLED_CERT_THUMBPRINT
 ```
@@ -100,12 +116,15 @@ OpenSSH installation may require an available Windows capability source.
 
 Bootstrap owns a restricted management `latch` account and a managed SSH actor
 group. It creates no standing actor SSH login; grants create temporary standard
-actor accounts. It omits RDP group membership from management/SSH actors and
+actor accounts. It omits RDP group membership from management and SSH-only actors and
 removes Administrator membership from SSH actors. This does not install an
 explicit deny-RDP logon right; review local and domain policy for additional logon
-entitlements. It installs the forced helper and minute SYSTEM sweep, and configures NLA/TLS RDP with source-scoped
-firewall rules. Matching additional broad allow rules fail validation and require
-review. GPO and upstream firewalls need independent checks.
+entitlements. It installs the forced helper and minute SYSTEM sweep, configures
+CA-only SSH and scopes SSH firewall rules. Additional allow rules overlapping TCP
+22 fail validation and require review. RDP service, listener, certificate and
+firewall configuration are externally managed; bootstrap only validates local
+RDP prerequisites. Verify RDP reachability, private-key permissions, GPO and
+upstream firewalls independently.
 
 Inspect a **fresh** `C:\ProgramData\Latch\bootstrap.json`, then rerun bootstrap
 with `-ValidateOnly` and the same parameters. User-data DONE alone is insufficient:
@@ -163,9 +182,12 @@ Required evidence includes Windows Server/x64/non-DC identity; temporary actor-a
 SSH creation, overlap/final-lease deletion with CA authentication and pinned host key; password/unsigned/wrong-principal
 SSH denial; SSH revoke/expiry and reconnect denial; real native RDP with NLA and
 both TLS boundaries; and rejection of untrusted target TLS and direct paths.
-For RDP, prove overlapping grants have different `lat_<16 UUIDhex>` accounts,
-revoking one leaves the other usable, and revoke/expiry logs off the ended grant's
-Windows sessions and deletes its account. Also verify cleanup retry/restart and
+For RDP, prove overlapping same-actor grants use the same Identity-named account
+and stable upstream password, and revoking one leaves the other usable. Ending
+the final RDP lease must log off its Windows sessions and remove RDP membership
+while preserving any SSH lease. Ending the final SSH lease must preserve any
+RDP desktop. The final lease across both transports must delete the owned account.
+Also verify cleanup retry/restart and
 expired-account sweep with the API unavailable. For SSH, prove two same-actor grants share the temporary login,
 ending one preserves the peer, and the final lease removes the login. A gateway disconnect alone does
 not establish Windows logoff/account deletion. Record what the harness observes

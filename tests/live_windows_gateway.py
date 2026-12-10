@@ -11,7 +11,7 @@ installed client and an operator to complete its credential prompt. Passwords
 are handled only by `latch connect` in protected files/UI, never this harness's
 argv/logs. Optional negative targets must be operator-configured copies with an
 untrusted RDP certificate; this harness does not edit inventory, services,
-firewall or VM resources. RDP grants create their own temporary accounts.
+firewall or VM resources. SSH and RDP grants share an owned temporary actor account.
 
 SSH usernames are derived from the authenticated Identity actor name. Run with
 an actor whose name has not changed since its first grant on this target:
@@ -210,17 +210,17 @@ nla=([int]$rdp.UserAuthentication -eq 1);tls=([int]$rdp.SecurityLayer -eq 2)}|Co
         self.processes.append(process)
         return process
 
-    def assert_rdp_account(self, observer, grant, present):
-        # The helper namespace is derived from our grant; no shell input comes
-        # from an actor, API error, or arbitrary username.
-        from uuid import UUID
-        username = 'lat_' + UUID(grant['grant_id']).hex[:16]
-        source = "$ErrorActionPreference='Stop'; $u=@(Get-LocalUser | Where-Object {$_.Name -eq '" + username + "'}); @{present=($u.Count -eq 1); enabled=($u.Count -eq 1 -and $u[0].Enabled)} | ConvertTo-Json -Compress"
+    def assert_rdp_account(self, observer, grant, rdp_allowed):
+        # Authenticated Identity naming is validated before building this probe.
+        if not re.fullmatch(r'[a-z][a-z0-9_-]{0,19}', self.expected_username):
+            raise RuntimeError('Invalid expected Windows actor name')
+        username = self.expected_username
+        source = "$ErrorActionPreference='Stop'; $u=Get-LocalUser -Name '" + username + "'; $g=Get-LocalGroup -SID 'S-1-5-32-555'; $m=@(Get-LocalGroupMember -Group $g | Where-Object {$_.SID.Value -eq $u.SID.Value}); @{enabled=$u.Enabled;rdp_allowed=($m.Count -eq 1)} | ConvertTo-Json -Compress"
         response = subprocess.run(self.ssh(observer, source), capture_output=True, text=True, timeout=30)
         if response.returncode:
             raise RuntimeError('Temporary RDP account probe failed')
         data = json.loads(response.stdout.strip())
-        if data.get('present') is not present or (present and data.get('enabled') is not True):
+        if data.get('enabled') is not True or data.get('rdp_allowed') is not rdp_allowed:
             raise RuntimeError('Temporary RDP account lifecycle did not match grant state')
 
     def rdp_lifetime(self, expiry=False):
@@ -248,8 +248,8 @@ nla=([int]$rdp.UserAuthentication -eq 1);tls=([int]$rdp.SecurityLayer -eq 2)}|Co
         if input('Did the desktop disconnect and the reconnect fail? Type yes: ').strip().lower() != 'yes':
             raise RuntimeError('Operator did not confirm native RDP teardown and reconnect rejection')
         self.wait_active(grant, False, 5)
-        self.checks.append('RDP expiry: gateway closure and temporary account deletion verified; native disconnect/reconnect operator-observed' if expiry else
-                           'RDP revoke: gateway closure and temporary account deletion verified; native disconnect/reconnect operator-observed')
+        self.checks.append('RDP expiry: gateway closure, RDP membership removal and SSH peer preservation verified; native disconnect/reconnect operator-observed' if expiry else
+                           'RDP revoke: gateway closure, RDP membership removal and SSH peer preservation verified; native disconnect/reconnect operator-observed')
 
     def negative_rdp(self, target_id, label):
         if not target_id:

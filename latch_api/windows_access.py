@@ -1,7 +1,7 @@
 """Durable certificate SSH and on-demand native RDP grants.
 
-RDP upstream passwords exist only during helper/gateway provisioning. Client
-RDP passwords live in separate owner-only files, never public grant rows.
+Actor RDP upstream passwords and per-grant client passwords live in separate
+owner-only files, never public grant rows. Both transports share actor accounts.
 Gateway teardown precedes Windows session logoff and temporary-account deletion.
 """
 from contextlib import contextmanager
@@ -294,6 +294,25 @@ class WindowsTargetAccess:
         return ('nova:' + target.network['server_id'] if target.network is not None else
                 'ssh:' + json.dumps([endpoint['host'].lower(), endpoint['port']], separators=(',', ':')))
 
+    def _actor_password_path(self, target, actor_id):
+        identity = json.dumps([self._account_target_key(target), actor_id])
+        return self.credential_directory / ('actor-' + hashlib.sha256(identity.encode()).hexdigest())
+
+    def _actor_password(self, target, actor_id):
+        # Keep the password stable while SSH or RDP peers retain the account.
+        # Rotating it for a second RDP grant would break the first admission.
+        path = self._actor_password_path(target, actor_id)
+        try:
+            descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+        except FileExistsError:
+            return read_protected_secret(path)
+        with os.fdopen(descriptor, 'w', encoding='utf-8') as stream:
+            password = 'aA1!' + secrets.token_urlsafe(32)
+            stream.write(password)
+            stream.flush()
+            os.fsync(stream.fileno())
+        return password
+
     def _row(self, grant_id):
         with self._db() as db:
             row = db.execute('SELECT * FROM windows_grants WHERE id=?', (grant_id,)).fetchone()
@@ -359,15 +378,15 @@ class WindowsTargetAccess:
             self._validate_network_path(target)
             if self.accounts is None:
                 raise AccessError('Windows account management is unavailable', 409)
-            if transport == 'ssh' and not isinstance(actor, Actor):
-                raise AccessError('A validated actor name is required for Windows SSH', 422)
+            if not isinstance(actor, Actor):
+                raise AccessError('A validated actor name is required for Windows access', 422)
             grant_id = str(uuid.uuid4())
             name = self._name(grant_id)
             expires = self.clock() + ttl_seconds
             credential_file = str(self.credential_directory / grant_id) if transport == 'rdp' else None
             lease = None
             with self._db() as db:
-                if transport == 'ssh':
+                if transport in {'ssh', 'rdp'}:
                     target_key = self._account_target_key(target)
                     mapping = db.execute('SELECT username FROM windows_actor_accounts WHERE target_key=? AND actor_id=?',
                                          (target_key, actor_id)).fetchone()
@@ -379,7 +398,7 @@ class WindowsTargetAccess:
                             db.execute('INSERT INTO windows_actor_accounts VALUES(?,?,?)', (target_key, actor_id, username))
                         except sqlite3.IntegrityError:
                             raise AccessError('Actor name is reserved by another actor on this Windows target', 409) from None
-                    lease = {'transport': 'ssh', 'grant_id': grant_id, 'actor_id': actor_id,
+                    lease = {'transport': transport, 'grant_id': grant_id, 'actor_id': actor_id,
                              'username': username, 'expires_at': int(expires)}
                 db.execute('''INSERT INTO windows_grants
                     (id,actor_id,target_id,target_json,transport,expires,state,idempotency_key,payload_hash,gateway_name,credential_file,lease_json)
@@ -401,12 +420,12 @@ class WindowsTargetAccess:
                 upstream = {}
                 if transport == 'rdp':
                     lease = self._lease(self._row(grant_id))
-                    upstream_password = 'aA1!' + secrets.token_urlsafe(32)
+                    upstream_password = self._actor_password(target, actor_id)
                     self.accounts.ensure(target, dict(lease, password=upstream_password))
                     upstream = {'upstream_username': lease['username'], 'upstream_password': upstream_password}
                 else:
                     self.accounts.ensure(target, lease)
-                admission_target = replace(target, username=lease['username']) if transport == 'ssh' else target
+                admission_target = replace(target, username=lease['username'])
                 self.gateway.provision(name, admission_target, transport, public_key, timestamp(expires),
                                        gateway_password=password, **upstream)
                 if self.clock() >= expires:
@@ -464,12 +483,22 @@ class WindowsTargetAccess:
                 # account; deleting their configured account would be unsafe.
                 if 'credential_file' not in snapshot:
                     self.accounts.release(WindowsTarget(**snapshot), self._lease(row))
+                    if row['lease_json']:
+                        self._release_actor_password(row, WindowsTarget(**snapshot))
             self._release_network(row)
         except Exception as error:
             _failure('grant_resources', error)
             self._state(grant_id, 'cleanup_pending')
             return
         self._state(grant_id, 'revoked')
+
+    def _release_actor_password(self, row, target):
+        with self._db() as db:
+            peers = db.execute("SELECT target_json FROM windows_grants WHERE actor_id=? AND id<>? AND state<>'revoked' AND lease_json IS NOT NULL",
+                               (row['actor_id'], row['id'])).fetchall()
+        key = self._account_target_key(target)
+        if not any(self._account_target_key(WindowsTarget(**json.loads(peer['target_json']))) == key for peer in peers):
+            self._actor_password_path(target, row['actor_id']).unlink(missing_ok=True)
 
     def _release_network(self, row):
         snapshot = json.loads(row['target_json'])
@@ -522,12 +551,12 @@ class WindowsGateway(GatewayControl):
             raise AccessError('Windows transport is not configured', 422)
         endpoint = target.transports[transport]
         if transport == 'rdp':
-            expected = 'lat_' + name.removeprefix('latch-windows-')[:16]
+            expected = target.username
             if (upstream_username != expected or not isinstance(upstream_password, str)
                     or len(upstream_password) < 24 or len(upstream_password) > 128
                     or not isinstance(gateway_password, str) or len(gateway_password) < 12
                     or upstream_password == gateway_password):
-                raise AccessError('Distinct per-grant Windows and gateway credentials are required')
+                raise AccessError('Distinct Windows actor and per-grant gateway credentials are required')
         if transport == 'ssh':
             public_key = validate_public_key(public_key)
         parameters = self.api.request('GET', '/parameters')

@@ -235,9 +235,10 @@ legs; the laptop listener defaults to `localhost:9203`. Browser RDP is blocked.
 Windows provisioning uses the shared renderer to produce self-contained
 config-drive `user_data` for stock ConfigDriveService/elevated UserDataPlugin,
 including on Nova-backed Ironic without HTTP metadata. No image plugin or fixed
-account-password delivery is needed. Trusted RDP TLS identity is still required;
-optional CLI PFX delivery puts TLS private material into the protected launch
-artifact. Stock Windows does not consume the API's vendor_data2.json envelope.
+account-password delivery is needed. RDP must already be enabled and correctly
+configured with NLA/TLS, a bound trusted certificate/private key and restricted
+firewall policy. Latch validates local RDP readiness read-only; its launch artifact
+contains public configuration only. Stock Windows does not consume the API's vendor_data2.json envelope.
 See [vendor-data integration](../guides/vendor-data.md) and
 [Windows acceptance](windows-access.md).
 

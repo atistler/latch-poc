@@ -33,6 +33,7 @@ def _validate_endpoint(endpoint):
 
 class GatewayAccountManager:
     platform = 'Local'
+    operation_timeout = 35
     def __init__(self, gateway, directory, connection, *, runner=subprocess.run):
         _validate_endpoint(connection)
         self.gateway, self.runner = gateway, runner
@@ -109,7 +110,7 @@ class GatewayAccountManager:
                              '-p', str(self.connection['port']),
                              name + ':' + name + '@' + self.connection['host']]
                 result = self.runner(arguments, input=json.dumps(dict(lease, operation=operation)),
-                                     capture_output=True, text=True, timeout=35, check=False)
+                                     capture_output=True, text=True, timeout=self.operation_timeout, check=False)
                 if result.returncode or not json.loads(result.stdout).get('ok'):
                     raise ValueError('Account helper did not acknowledge operation')
             except Exception:

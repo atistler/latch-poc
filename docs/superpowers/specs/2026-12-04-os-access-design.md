@@ -1,5 +1,12 @@
 # Windows SSH/RDP and temporary Linux accounts
 
+> Scope update (2026-12-07): Windows RDP is now an externally configured
+> prerequisite. Latch bootstrap validates local RDP readiness read-only; it no
+> longer enables/configures RDP or delivers PFX/private keys/passphrases through
+> config drives. RDP provisioning statements below describe the earlier design.
+> See the current [vendor-data contract](../../guides/vendor-data.md#windows-guest-contract).
+
+
 Status: **Historical approved design; implementation has since evolved**.
 
 This records the proposal and baseline at design time. In particular, the
