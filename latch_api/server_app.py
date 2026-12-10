@@ -42,7 +42,28 @@ def configured_app(directory=Path('/run/server-api')):
     window_access = WindowsTargetAccess('/data/windows.sqlite', windows, config['permissions'], WindowsGateway(api),
                                        {'ssh': endpoints, 'rdp': {'host': endpoints.get('rdp_host', 'localhost'),
                                                                  'port': endpoints.get('rdp_port', 9203)}}, accounts=windows_accounts, network=network)
-    return create_app(OSTargetAccess(access, window_access))
+    kubernetes = configured_kubernetes(config, api, directory)
+    return create_app(OSTargetAccess(access, window_access, kubernetes))
+
+
+def configured_kubernetes(config, api, directory, data_directory=Path('/data')):
+    from latch_api.kubernetes_access import KubernetesTarget, KubernetesTargetAccess
+    from latch_api.kubernetes_control import KubernetesCluster, KubernetesGateway
+    from latch_api.kubernetes_credentials import TestFileCredentialProvider
+    inventory = {name: KubernetesTarget(**target) for name, target in config['targets'].items()
+                 if target['target_type'] == 'kubernetes'}
+    path = directory / 'kubernetes.json'
+    if not path.exists():
+        if inventory or (data_directory / 'kubernetes.sqlite').exists():
+            raise ValueError('Kubernetes provider configuration required, including for pending cleanup')
+        return None
+    options = json.loads(path.read_text())
+    definition = options['provider']
+    if definition['kind'] != 'test-file':
+        raise ValueError('Unsupported Kubernetes credential provider')
+    provider = TestFileCredentialProvider(definition['path'], enabled=options.get('test_credentials_enabled', False))
+    return KubernetesTargetAccess(data_directory / 'kubernetes.sqlite', inventory, config['permissions'],
+        provider, KubernetesCluster(provider), KubernetesGateway(api), options['gateway'])
 
 
 
@@ -51,12 +72,13 @@ def main():
     directory = Path('/run/server-api')
     (directory / 'warpgate').mkdir(mode=0o700, parents=True, exist_ok=True)
     sources = {'/secrets/openstack.json': 'openstack.json',
+               '/kubernetes-fixture/config.json': 'kubernetes.json',
                '/config/inventory.json': 'inventory.json',
                '/gateway/admin-password': 'warpgate/admin-password',
                '/gateway/tls.certificate.pem': 'warpgate/tls.certificate.pem'}
     for source, destination in sources.items():
         path = directory / destination
-        if source == '/secrets/openstack.json' and not Path(source).exists():
+        if source in ('/secrets/openstack.json', '/kubernetes-fixture/config.json') and not Path(source).exists():
             continue
         shutil.copyfile(source, path)
         path.chmod(0o600)

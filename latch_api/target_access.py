@@ -97,6 +97,22 @@ class NetworkDeviceTargetAdapter(_TargetAdapter):
         return self.coordinator.issue(_actor_id(actor), target_id, access_role, public_key, ttl_seconds)
 
 
+class KubernetesTargetAdapter(_TargetAdapter):
+    target_type = 'kubernetes'
+
+    def validate_request(self, *, access_role, transport, idempotency_key):
+        if transport != 'kubernetes' or access_role not in ('readonly', 'operator', 'admin'):
+            raise AccessError('Kubernetes targets require Kubernetes transport and an access role', 422)
+
+    def issue(self, actor, target_id, public_key, ttl_seconds=300, idempotency_key=None,
+              *, access_role=None, transport='kubernetes'):
+        return self.coordinator.issue(actor, target_id, public_key, ttl_seconds, idempotency_key,
+                                      access_role=access_role, transport=transport)
+
+    def credentials(self, actor, grant_id):
+        return self.coordinator.credentials(_actor_id(actor), grant_id)
+
+
 class TargetAccess:
     """Select a registered adapter from trusted, unambiguous target inventory."""
     def __init__(self, adapters):
@@ -151,7 +167,7 @@ class TargetAccess:
         # Ownership precedes capability errors. Secret retrieval stays bound to
         # the coordinator that actually found and authorized this grant.
         adapter, grant = self._lookup_adapter('get', actor_id, grant_id)
-        if grant['transport'] != 'rdp':
+        if grant['transport'] not in ('rdp', 'kubernetes'):
             raise AccessError('SSH grants have no retrievable gateway password', 422)
         return adapter.credentials(actor_id, grant_id)
 

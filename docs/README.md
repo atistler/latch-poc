@@ -16,6 +16,11 @@ This repository contains the proof of concept. It currently implements SSH
 access to Linux OS targets and network devices, plus Windows local-account SSH and
 native RDP. Windows live acceptance still requires a configured Windows Server target.
 
+Kubernetes targets support namespaced per-grant RBAC and private kubeconfig
+delivery through a test credential provider. See the
+[Kubernetes guide](guides/kubernetes-access.md) and
+[API/CLI acceptance evidence](validation/reports/2026-12-09-kubernetes-grants.md).
+
 The goal is to coordinate the whole access lifecycle: authorize a request, make
 the target reachable, provide temporary credentials, admit the user through a
 gateway, and remove access when the grant expires or is revoked. Actors

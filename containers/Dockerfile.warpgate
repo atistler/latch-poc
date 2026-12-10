@@ -5,10 +5,10 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-ins
     && rm -rf /var/lib/apt/lists/*
 # Pin the published binaries and their release asset SHA-256 digests. Both
 # architectures are built against Ubuntu 22.04 for glibc compatibility upstream.
-RUN set -eu; version=0.30.2; \
+RUN set -eu; version=0.31.1; \
     case "$TARGETARCH" in \
-      arm64) arch=arm64; checksum=1e9754951017241cef9d0a55479a2313d5a1607069c09eb1bd287aa750e22e45 ;; \
-      amd64) arch=x86_64; checksum=93da74e42a3f7c73524b805be8c2271febf096570e804b7dc87a472bfdc7fc52 ;; \
+      arm64) arch=arm64; checksum=de527d54091a9e6795c01bdf8101a37f5c0b6474d9de24742eb2ae2f54a30938 ;; \
+      amd64) arch=x86_64; checksum=ac0782021124588a96e817b77539b56df23630bf81ee20ebae4e99152a0f4032 ;; \
       *) echo "Unsupported architecture: $TARGETARCH" >&2; exit 1 ;; \
     esac; \
     curl --fail --location --retry 3 --output /usr/local/bin/warpgate \
