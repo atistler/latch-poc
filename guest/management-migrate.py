@@ -10,7 +10,8 @@ import subprocess
 import sys
 import urllib.request
 
-NETWORK = 'latch-poc_management'
+NETWORK = 'latch-poc_service_management'
+LEGACY_NETWORK = 'latch-poc_management'
 OLD = '172.20.1.0/24'
 NEW = '10.1.3.0/24'
 ROOT = Path('/opt/latch/backups/mgmt')
@@ -40,14 +41,13 @@ def check_container(container):
 
 
 def inspect_network():
-    result = subprocess.run(['docker', 'network', 'inspect', NETWORK], text=True, capture_output=True)
-    if result.returncode:
-        # Distinguish absent network from a broken Docker daemon.
-        networks = run('docker', 'network', 'ls', '--format', '{{.Name}}').splitlines()
-        if NETWORK in networks:
-            raise RuntimeError(result.stderr.strip())
+    networks = run('docker', 'network', 'ls', '--format', '{{.Name}}').splitlines()
+    matches = [name for name in (NETWORK, LEGACY_NETWORK) if name in networks]
+    if len(matches) > 1:
+        raise RuntimeError('Both service management network names exist; resolve the duplicate first')
+    if not matches:
         return None
-    return json.loads(result.stdout)[0]
+    return json.loads(run('docker', 'network', 'inspect', matches[0]))[0]
 
 
 def public_ca():
@@ -129,7 +129,7 @@ def prepare():
     run('docker', 'image', 'inspect', image)
     key_names = {'Subnet': 'subnet', 'Gateway': 'gateway', 'IPRange': 'ip_range',
                  'AuxiliaryAddresses': 'aux_addresses'}
-    config['networks']['management']['ipam']['config'] = [
+    config['networks']['service_management']['ipam']['config'] = [
         {key_names[key]: value for key, value in item.items() if key in key_names}
         for item in network['IPAM']['Config']]
     protected_json(backup / 'rollback-compose.json', config)
@@ -149,7 +149,7 @@ def prepare():
         protected_json(PENDING, record)
         for container in containers:
             run('docker', 'rm', container['Id'])  # Deliberately never delete volumes.
-        run('docker', 'network', 'rm', NETWORK)
+        run('docker', 'network', 'rm', network.get('Name', NETWORK))
     except Exception:
         for identifier in stopped:
             subprocess.run(['docker', 'start', identifier], capture_output=True)

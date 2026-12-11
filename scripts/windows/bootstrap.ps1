@@ -1,19 +1,17 @@
 <#
 .SYNOPSIS
-Prepare temporary actor accounts and restricted management on Windows Server.
+Prepare temporary actor accounts and restricted management on Windows Server or Windows 11.
 .DESCRIPTION
-Run in an elevated Windows PowerShell session on the acceptance target, after
-enabling and configuring RDP with NLA, TLS and a CA-issued certificate (Server
-Authentication EKU, endpoint DNS/IP SAN and private key) in LocalMachine\My.
-Supply its public issuing CA to the gateway's system trust store separately. No self-signed leaf bypass is provided.
+Run in an elevated Windows PowerShell session on the target. RDP may be disabled
+or unconfigured: bootstrap prepares SSH and account management independently.
+Latch checks RDP readiness when an actor requests RDP access and reports failures.
 
 Example (supply only the public SSH CA; local account passwords are generated and discarded):
-  .\bootstrap.ps1 -SshCaPublicKey <PUBLIC_CA> -GatewaySources 192.0.2.10/32 -ManagementSources 192.0.2.20/32 `
-    -RdpDnsName win-server.example.test -RdpCertificateThumbprint <THUMBPRINT>
+  .\bootstrap.ps1 -SshCaPublicKey <PUBLIC_CA> -GatewaySources 192.0.2.10/32 -ManagementSources 192.0.2.20/32
 
-This configures SSH and its inbound firewall rules. RDP service, listener,
-certificate and firewall configuration are external prerequisites, validated
-read-only. Run from a console or an independently verified management path. Existing
+This configures SSH and its inbound firewall rules. It does not enable RDP or
+change its service, listener, certificate or firewall configuration. Run from a
+console or an independently verified management path. Existing
 unmanaged accounts are never adopted. Domain controllers are unsupported because
 they do not have the normal local account database used by this workflow.
 #>
@@ -25,21 +23,33 @@ param(
     [string]$HelperScript,
     [string[]]$GatewaySources,
     [string[]]$ManagementSources = @(),
+    # Deprecated compatibility parameters; RDP readiness is checked at grant time.
     [string]$RdpDnsName,
     [string]$RdpCertificateThumbprint,
+    [switch]$EnableLabRdpSetup,
+    [string]$LabRdpEndpoint,
     [switch]$ValidateOnly
 )
 
 function Assert-LatchWindowsServer {
+    # Historical function name is retained for the config-drive wrapper.
     param([Parameter(Mandatory)]$OperatingSystem, [Parameter(Mandatory)]$ComputerSystem)
     if ([int]$ComputerSystem.DomainRole -ge 4 -or [int]$OperatingSystem.ProductType -eq 2) {
         throw 'Domain controllers are unsupported: a normal local account database is required.'
     }
-    if ([int]$OperatingSystem.ProductType -ne 3) {
-        throw 'A Windows Server target is required; Windows client editions do not satisfy acceptance.'
+    $productType = [int]$OperatingSystem.ProductType
+    if ($productType -eq 1) {
+        $build = 0
+        if (-not [int]::TryParse([string]$OperatingSystem.BuildNumber, [ref]$build) -or $build -lt 22000) {
+            throw 'Windows client targets require Windows 11 (build 22000 or newer).'
+        }
+        # Client edition RDP hosting capability is checked at RDP grant time.
+        # SSH bootstrap must also work when that optional service is unavailable.
+    } elseif ($productType -ne 3) {
+        throw 'A Windows Server or Windows 11 target is required.'
     }
     if ($OperatingSystem.OSArchitecture -notmatch '64') {
-        throw 'An x64 Windows Server target is required.'
+        throw 'A 64-bit Windows target (x64 or Arm64) is required.'
     }
 }
 
@@ -324,49 +334,6 @@ function Disable-LatchLegacyActor {
     } else { Disable-LocalUser -Name $Name -ErrorAction Stop }
 }
 
-function Read-LatchDerLength {
-    param([byte[]]$Bytes, [ref]$Offset, [int]$Limit)
-    if ($Offset.Value -ge $Limit) { throw 'Truncated certificate SAN.' }
-    $length=[int]$Bytes[$Offset.Value]; $Offset.Value++
-    if ($length -band 128) {
-        $count=$length -band 127
-        if ($count -lt 1 -or $count -gt 2 -or $Offset.Value+$count -gt $Limit) { throw 'Invalid certificate SAN length.' }
-        $length=0
-        for ($i=0;$i -lt $count;$i++) { $length=($length*256)+$Bytes[$Offset.Value];$Offset.Value++ }
-    }
-    if ($length -gt $Limit-$Offset.Value) { throw 'Truncated certificate SAN value.' }
-    return $length
-}
-
-function Assert-LatchRdpCertificateIdentity {
-    param($Certificate, [string]$Name)
-    # DnsNameList is unsuitable for IP identities: require typed SAN entries,
-    # never a common name or a DNS SAN containing the textual IP address.
-    $extensions=@($Certificate.Extensions | Where-Object { $_.Oid.Value -eq '2.5.29.17' })
-    if ($extensions.Count -ne 1) { throw 'Exactly one certificate SAN is required.' }
-    [byte[]]$bytes=$extensions[0].RawData
-    if ($bytes.Count -lt 2 -or $bytes.Count -gt 65536 -or $bytes[0] -ne 48) { throw 'Invalid certificate SAN.' }
-    $offset=1
-    $length=Read-LatchDerLength $bytes ([ref]$offset) $bytes.Count
-    if ($offset+$length -ne $bytes.Count) { throw 'Invalid certificate SAN sequence.' }
-    $address=$null
-    $isIp=[Net.IPAddress]::TryParse($Name,[ref]$address)
-    $matched=$false
-    while ($offset -lt $bytes.Count) {
-        $tag=$bytes[$offset];$offset++
-        $length=Read-LatchDerLength $bytes ([ref]$offset) $bytes.Count
-        if ($length -eq 0) { throw 'Empty certificate SAN.' }
-        [byte[]]$value=$bytes[$offset..($offset+$length-1)]
-        if ($isIp -and $tag -eq 135 -and $length -in @(4,16)) {
-            if ((New-Object Net.IPAddress -ArgumentList (,$value)).Equals($address)) { $matched=$true }
-        } elseif (-not $isIp -and $tag -eq 130) {
-            if ([Text.Encoding]::ASCII.GetString($value) -ieq $Name) { $matched=$true }
-        }
-        $offset+=$length
-    }
-    if (-not $matched) { throw 'RDP certificate SAN must match the endpoint DNS name or IP address.' }
-}
-
 function Assert-LatchLeaseTask {
     $task = Get-ScheduledTask -TaskName 'Latch-RdpLeaseSweep' -ErrorAction Stop
     if ($task.Principal.UserId -notin @('SYSTEM','S-1-5-18') -or $task.Principal.RunLevel -ne 'Highest' -or
@@ -376,54 +343,28 @@ function Assert-LatchLeaseTask {
         $task.State -eq 'Disabled') { throw 'The SYSTEM account lease sweeper must run every minute.' }
 }
 
-function Assert-LatchRdpPrerequisites {
-    param([Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][string]$Thumbprint)
-    # RDP belongs to the target operator. Validate before bootstrap makes changes;
-    # never enable it, import certificates, bind a listener or alter its firewall.
-    $settings = Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server' -Name fDenyTSConnections -ErrorAction Stop
-    if ($null -eq $settings.fDenyTSConnections -or $settings.fDenyTSConnections -ne 0) {
-        throw 'RDP must already be enabled and configured by the target operator.'
-    }
-    $rdp = @(Get-CimInstance -Namespace root/cimv2/terminalservices -ClassName Win32_TSGeneralSetting -Filter "TerminalName='RDP-tcp'" -ErrorAction Stop)
-    if ($rdp.Count -ne 1 -or $rdp[0].UserAuthenticationRequired -ne 1 -or
-        $rdp[0].SecurityLayer -ne 2 -or $rdp[0].MinEncryptionLevel -lt 3 -or
-        -not $rdp[0].SSLCertificateSHA1Hash -or $rdp[0].SSLCertificateSHA1Hash.Replace(' ','') -ne $Thumbprint) {
-        throw 'RDP must already have NLA, TLS, high encryption and the configured certificate binding.'
-    }
-    if ((Get-Service TermService -ErrorAction Stop).Status -ne 'Running') {
-        throw 'The preconfigured RDP service must be running.'
-    }
-    $certificate = Get-Item -LiteralPath ('Cert:\LocalMachine\My\'+$Thumbprint) -ErrorAction Stop
-    Assert-LatchRdpCertificateIdentity -Certificate $certificate -Name $Name
-    if (-not $certificate.HasPrivateKey -or
-        $certificate.NotAfter -le (Get-Date) -or $certificate.NotBefore -gt (Get-Date) -or
-        '1.3.6.1.5.5.7.3.1' -notin @($certificate.EnhancedKeyUsageList | ForEach-Object { $_.ObjectId })) {
-        throw 'RDP needs a current certificate with private key, Server Authentication EKU and matching endpoint SAN.'
-    }
-    if (-not $certificate.Verify()) { throw 'The RDP certificate chain must be trusted on target and gateway.' }
+function Assert-LatchAdministrator {
+    $principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
+    if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Run this script elevated.' }
 }
 
 function Invoke-LatchWindowsBootstrap {
     $ErrorActionPreference = 'Stop'
-    # Reject DC/client targets before local-account queries or any modifications.
+    # Reject DC/unsupported OS targets before local-account queries or modifications.
     $os = Get-CimInstance Win32_OperatingSystem
     $machine = Get-CimInstance Win32_ComputerSystem
     Assert-LatchWindowsServer -OperatingSystem $os -ComputerSystem $machine
-    $principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
-    if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Run this script elevated.' }
+    Assert-LatchAdministrator
     if ($AccountName -and ($AccountName -cnotmatch '^[a-z][a-z0-9_-]{0,19}$' -or
         $AccountName.ToLowerInvariant() -in @('latch','administrator','guest','defaultaccount','wdagutilityaccount','krbtgt'))) {
         throw 'A legacy AccountName must be a dedicated lowercase local account distinct from management latch.'
     }
-    if (-not $GatewaySources -or -not $ManagementSources -or -not $RdpDnsName -or -not $RdpCertificateThumbprint -or
+    if (-not $GatewaySources -or -not $ManagementSources -or
         $SshCaPublicKey -notmatch '^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp256) [A-Za-z0-9+/=]+(?: [^\r\n]*)?$') {
-        throw 'Restricted gateway/management sources, public SSH CA and RDP certificate identity are required.'
+        throw 'Restricted gateway/management sources and public SSH CA are required.'
     }
+    if ($EnableLabRdpSetup -and $LabRdpEndpoint -cnotmatch '^(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9.:-]*[A-Za-z0-9])?$') { throw 'Lab RDP setup requires -LabRdpEndpoint matching the inventory RDP endpoint.' }
     foreach ($source in @($GatewaySources)+@($ManagementSources)) { Assert-LatchSourceAddress $source }
-    if ($RdpDnsName -notmatch '^(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?$') { throw 'Use the RDP certificate endpoint DNS name or IP SAN.' }
-    $thumbprint = $RdpCertificateThumbprint.Replace(' ','')
-    if ($thumbprint -notmatch '^[A-Fa-f0-9]{40}$') { throw 'Invalid RDP certificate thumbprint.' }
-    Assert-LatchRdpPrerequisites -Name $RdpDnsName -Thumbprint $thumbprint
     $root = Join-Path $env:ProgramData 'Latch'
     $directory = Join-Path $root 'WindowsAccess'
     $helperPath = Join-Path $directory 'accounts.ps1'
@@ -479,6 +420,18 @@ function Invoke-LatchWindowsBootstrap {
         if (Test-Path -LiteralPath $helperPath) { Assert-LatchProtectedPath $helperPath; Remove-Item -LiteralPath $helperPath -Force }
         [IO.File]::WriteAllText($helperPath,$HelperScript,(New-Object Text.UTF8Encoding($false)))
         Assert-LatchProtectedPath $helperPath
+        # Lab-only privileged setup capability is absent unless explicitly installed.
+        $labHelper=Join-Path $directory 'enable-rdp.ps1'
+        $labPolicy=Join-Path $directory 'lab-rdp-policy.json'
+        foreach ($path in @($labHelper,$labPolicy)) {
+            if (Test-Path -LiteralPath $path) { Assert-LatchProtectedPath $path; Remove-Item -LiteralPath $path -Force }
+        }
+        if ($EnableLabRdpSetup) {
+            Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'enable-rdp.ps1') -Destination $labHelper
+            @{gateway_sources=@($GatewaySources);name=$LabRdpEndpoint;port=3389} | ConvertTo-Json | Set-Content -LiteralPath $labPolicy -Encoding UTF8
+            Assert-LatchProtectedPath $labHelper
+            Assert-LatchProtectedPath $labPolicy
+        }
         Protect-LatchDirectory (Split-Path -Parent $configuration)
         foreach ($path in @($configuration,(Join-Path $env:ProgramData 'ssh\latch_ca.pub'))) {
             if ((Test-Path -LiteralPath $path) -and ((Get-Item -LiteralPath $path -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'OpenSSH policy files cannot be reparse points.' }
@@ -500,7 +453,6 @@ function Invoke-LatchWindowsBootstrap {
         Get-NetFirewallRule -Name 'Latch-Windows-SSH' -ErrorAction SilentlyContinue | Remove-NetFirewallRule
         New-NetFirewallRule -Name 'Latch-Windows-SSH' -DisplayName 'Latch Windows SSH' -Direction Inbound -Action Allow -Protocol TCP -LocalPort 22 -RemoteAddress (@($GatewaySources)+@($ManagementSources)) -Profile Any | Out-Null
     }
-    Assert-LatchRdpPrerequisites -Name $RdpDnsName -Thumbprint $thumbprint
     if ((Get-Service sshd).Status -ne 'Running') { throw 'The SSH service is not running.' }
     Assert-LatchLocalAccount -Name latch -Management
     # No standing actor account is required to audit the effective CA policy.
@@ -510,7 +462,7 @@ function Invoke-LatchWindowsBootstrap {
     Assert-LatchLeaseTask
     Assert-LatchManagedFirewallRules -GatewaySources $GatewaySources -ManagementSources $ManagementSources
     Assert-LatchFirewallRules
-    [ordered]@{os=$os.Caption;version=$os.Version;architecture=$os.OSArchitecture;domain_controller=$false;actor_accounts='temporary';management_username='latch';nla=$true;rdp_dns_name=$RdpDnsName;certificate_thumbprint=$thumbprint;gateway_sources=$GatewaySources;management_sources=$ManagementSources;validated_only=[bool]$ValidateOnly} | ConvertTo-Json -Depth 4
+    [ordered]@{os=$os.Caption;version=$os.Version;build_number=$os.BuildNumber;product_type=[int]$os.ProductType;architecture=$os.OSArchitecture;domain_controller=$false;actor_accounts='temporary';management_username='latch';rdp_readiness='checked_at_grant_time';gateway_sources=$GatewaySources;management_sources=$ManagementSources;validated_only=[bool]$ValidateOnly} | ConvertTo-Json -Depth 4
 }
 
 if ($MyInvocation.InvocationName -ne '.') { Invoke-LatchWindowsBootstrap }

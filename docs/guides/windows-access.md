@@ -8,8 +8,9 @@ are unsupported because this workflow requires local accounts. Active Directory
 integration and browser RDP are outside the current scope.
 
 The implementation includes a Windows Server acceptance configuration and
-harness. Lab Windows first boot, SSH and native RDP authentication are verified;
-a usable RDP desktop and the full lifecycle matrix remain pending. See
+harness. Lab Windows first boot, a usable native RDP desktop and concurrent SSH
+with the same account SID are verified. The full lifecycle matrix and RDP
+recording playback remain pending. See
 [validation status](../validation/status.md). Target provisioning uses
 [config-drive user data](vendor-data.md#windows-guest-contract), including for
 Nova-backed Ironic nodes without HTTP metadata. See the
@@ -17,12 +18,17 @@ Nova-backed Ironic nodes without HTTP metadata. See the
 
 ## Target prerequisites
 
-RDP must already be enabled and correctly configured on the Windows Server.
-The target operator owns its running service, listener, NLA/TLS settings,
-certificate/private key, chain trust and source-restricted firewall policy.
-Latch bootstrap validates local RDP readiness without changing those settings;
-gateway TLS validation and live reachability still need independent verification.
-Latch provisions CA-only SSH and temporary local accounts. It does not deliver
+Bootstrap works whether RDP is enabled or disabled. Latch provisions CA-only SSH
+and temporary local-account management without changing RDP settings. An SSH-only
+target does not need an RDP listener or certificate.
+
+When an actor requests RDP, Latch checks local readiness through the restricted
+SSH management helper. The CLI reports that RDP is disabled or incorrectly
+configured when those checks fail; no usable RDP grant is issued. The target
+operator owns the RDP service, listener, NLA/TLS settings, certificate/private key,
+chain trust and source-restricted firewall policy. Successful local checks do
+not establish gateway trust or end-to-end reachability; those still need
+independent verification. Latch does not deliver
 PFX files, private keys or certificate passphrases through the config drive.
 See the [Windows provisioning contract](vendor-data.md#windows-guest-contract)
 for exact checks and prerequisites.
@@ -63,7 +69,11 @@ logon right; review local and domain policy so another entitlement does not
 grant these standard accounts RDP access.
 
 For RDP, the API reaches the restricted local `latch` management account over
-certificate-authenticated, host-key-pinned SSH. Its forced helper creates or
+certificate-authenticated, host-key-pinned SSH. It checks RDP readiness before
+creating actor access. If RDP is disabled, configure it through the customer's
+normal management process and retry the grant. If RDP is misconfigured, review
+NLA, TLS, the running listener/service and its bound certificate. Latch does not
+enable or repair RDP automatically. Its forced helper creates or
 retains the same Identity-named account used by SSH and enables its RDP group.
 Concurrent RDP grants share the upstream password so one admission does not
 invalidate another. The API retains it in an owner-only file while any actor

@@ -119,3 +119,17 @@ The Linux target adapter's private OpenStack configuration uses `gateway_ip=10.1
 validate the tenant security group's permitted SSH source. Route, host firewall
 and source policy must agree when changing addresses. The retained legacy
 backend keeps its previous directly connected provider networking.
+
+
+## Lab network and region names
+
+The Lima Compose networks are `gateway_transit` (`10.1.1.0/24`),
+`service_management` (`10.1.3.0/24`) and `device_target_management`
+(`10.1.4.0/24`). OpenStack separately names the external target management network
+`latch-target-management` and the tenant network `latch-customer-tenant`.
+The Linux target is `latch-linux-target`, with Neutron port
+`latch-linux-target-port`. See [operations](operations.md) for migration of old
+resource names; UUIDs and attachments are retained.
+
+`lab-region-1` describes the lab's logical region. The configured Keystone catalog
+region is still `RegionOne`; use `RegionOne` for OpenStack API clients.

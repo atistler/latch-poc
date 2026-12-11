@@ -24,9 +24,7 @@ def profile():
     return {'account_name': 'latch_access',
             'ssh_ca_public_key': 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
             'gateway_sources': ['192.0.2.10/32'],
-            'management_sources': ['192.0.2.20/32'],
-            'rdp_dns_name': 'win.example.test',
-            'rdp_certificate_thumbprint': 'A' * 40}
+            'management_sources': ['192.0.2.20/32']}
 
 
 class WindowsVendorData(unittest.TestCase):
@@ -35,6 +33,13 @@ class WindowsVendorData(unittest.TestCase):
         current.pop('account_name')
         self.assertEqual(validate_windows_profiles({IMAGE: current})[IMAGE], current)
         self.assertTrue(render_windows(current, 'temporary-accounts').startswith(WINDOWS_VENDOR_HEADER))
+
+    def test_legacy_rdp_identity_fields_are_optional_and_validated_when_present(self):
+        for legacy in ({'rdp_dns_name': 'win.example.test'},
+                       {'rdp_certificate_thumbprint': 'A' * 40},
+                       {'rdp_dns_name': 'win.example.test', 'rdp_certificate_thumbprint': 'A' * 40}):
+            current = dict(profile(), **legacy)
+            self.assertEqual(validate_windows_profiles({IMAGE: current})[IMAGE], current)
 
     def setUp(self):
         self.context = {'instance-id': '13fdcc3d-0b86-4cc7-a460-13143ea2267e',
@@ -106,7 +111,7 @@ class WindowsVendorData(unittest.TestCase):
                                     capture_output=True, text=True, timeout=30)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
-    def test_renderer_embeds_the_same_ssh_and_rdp_bootstrap_used_by_operators(self):
+    def test_renderer_embeds_the_same_bootstrap_used_by_operators(self):
         payload = render_windows(profile(), 'openbao-v1')
         encoded = re.search(r"Expand-LatchScript '([A-Za-z0-9+/=]+)'", payload)[1]
         self.assertEqual(gzip.decompress(base64.b64decode(encoded)), (ROOT / 'scripts/windows/bootstrap.ps1').read_bytes())
@@ -120,7 +125,7 @@ function Invoke-LatchWindowsBootstrap {
     if (-not $SshCaPublicKey.StartsWith('ssh-ed25519 ') -or -not $HelperScript) { throw 'CA and helper required' }
     if (Get-Variable AccountPassword -ErrorAction SilentlyContinue) { throw 'No supplied local account password allowed' }
     New-Item -ItemType Directory -Path (Join-Path $env:ProgramData 'Latch') -Force | Out-Null
-    @{account=$AccountName;gateway=$GatewaySources;management=$ManagementSources;dns=$RdpDnsName;thumbprint=$RdpCertificateThumbprint} |
+    @{account=$AccountName;gateway=$GatewaySources;management=$ManagementSources} |
         ConvertTo-Json | Set-Content -LiteralPath (Join-Path $env:ProgramData 'observed.json')
 }
 '''
@@ -136,7 +141,7 @@ function Invoke-LatchWindowsBootstrap {
             self.assertEqual(result.stdout,'')
             observed=json.loads((root/'observed.json').read_text(encoding='utf-8-sig'))
             self.assertEqual(observed,{'account':'latch_access','gateway':['192.0.2.10/32'],
-                'management':['192.0.2.20/32'],'dns':'win.example.test','thumbprint':'A'*40})
+                'management':['192.0.2.20/32']})
             self.assertEqual(json.loads((root/'Latch/bootstrap.json').read_text(encoding='utf-8-sig')),
                              {'schema_version':1,'profile_revision':'openbao-v1'})
 

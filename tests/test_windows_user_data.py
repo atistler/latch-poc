@@ -19,8 +19,7 @@ RENDER = ROOT / 'scripts/windows/render-user-data.py'
 IMAGE = 'bfdf2d3c-e1ad-4218-bcad-5cd1f950a2df'
 PROFILE = {'account_name': 'latch_access',
            'ssh_ca_public_key': 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
-           'gateway_sources': ['192.0.2.10/32'], 'management_sources': ['192.0.2.20/32'], 'rdp_dns_name': 'win.example.test',
-           'rdp_certificate_thumbprint': 'A' * 40}
+           'gateway_sources': ['192.0.2.10/32'], 'management_sources': ['192.0.2.20/32']}
 
 
 class WindowsUserData(unittest.TestCase):

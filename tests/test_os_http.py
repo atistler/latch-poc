@@ -4,6 +4,7 @@ from unittest.mock import Mock
 from fastapi.testclient import TestClient
 from latch_api.identity import Actor
 from latch_api.server_app import create_app
+from latch_api.windows_accounts import WindowsRdpUnavailable
 
 class OSHTTP(unittest.TestCase):
     def setUp(self):
@@ -35,6 +36,14 @@ class OSHTTP(unittest.TestCase):
         self.assertEqual(credentials.headers['cache-control'],'no-store')
         self.access.credentials.assert_called_once_with('immutable',self.identifier)
         self.assertEqual(self.client.get('/v1/grants/'+self.identifier+'/credentials').status_code,401)
+
+    def test_rdp_readiness_failure_has_actor_readable_conflict_response(self):
+        message = 'RDP is not enabled on the target server'
+        self.access.issue.side_effect = WindowsRdpUnavailable(message, 409)
+        response = self.client.post('/v1/grants', headers=self.headers,
+                                    json={'target_id': 'win', 'transport': 'rdp'})
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json(), {'detail': message})
 
     def test_wrong_transport_inputs_never_reach_coordinator(self):
         for payload, field in (({'transport':'ssh'}, 'public_key'),

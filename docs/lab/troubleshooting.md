@@ -77,8 +77,8 @@ Run `latch-lab host-shell` on the laptop, then run these commands in the opened 
 cat /opt/latch/acceleration.json
 source /opt/stack/devstack/openrc admin admin
 /opt/stack/data/venv/bin/openstack network agent list
-/opt/stack/data/venv/bin/openstack server show latch-vm
-/opt/stack/data/venv/bin/openstack console log show latch-vm
+/opt/stack/data/venv/bin/openstack server show latch-linux-target
+/opt/stack/data/venv/bin/openstack console log show latch-linux-target
 sudo virsh list --all
 sudo ip netns list
 sudo ovs-vsctl show

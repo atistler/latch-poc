@@ -105,7 +105,7 @@ class WarpgateBootstrap(unittest.TestCase):
         parsed = subprocess.run(['ssh', '-G', *command[1:]], capture_output=True, text=True)
         self.assertEqual(parsed.returncode, 0, parsed.stderr)
         self.assertIn('userknownhostsfile /tmp/Latch POC/warpgate_known_hosts', parsed.stdout)
-        self.assertIn('user latch:latch-vm', parsed.stdout)
+        self.assertIn('user latch:latch-linux-target', parsed.stdout)
         self.assertIn('port 19202', parsed.stdout)
 
 
@@ -114,7 +114,7 @@ class WarpgateRecording(unittest.TestCase):
         api = Mock()
         def request(method, path, **kwargs):
             if path.startswith('/sessions?'):
-                return {'items': [{'id': 's', 'target_sessions': [{'target': {'name': 'latch-vm'}}]}]}
+                return {'items': [{'id': 's', 'target_sessions': [{'target': {'name': 'latch-linux-target'}}]}]}
             if path.endswith('/recordings'):
                 return [{'id': 'r'}]
             return b'\n'.join(json.dumps({'time': 0, 'stream': 'Output',
@@ -126,7 +126,7 @@ class WarpgateRecording(unittest.TestCase):
     def test_input_is_not_accepted_as_execution_evidence(self):
         api = Mock()
         api.request.side_effect = [
-            {'items': [{'id': 's', 'target_sessions': [{'target': {'name': 'latch-vm'}}]}]},
+            {'items': [{'id': 's', 'target_sessions': [{'target': {'name': 'latch-linux-target'}}]}]},
             [{'id': 'r'}], json.dumps({'stream': 'Input', 'data': base64.b64encode(b'marker').decode()}).encode()]
         with self.assertRaisesRegex(RuntimeError, 'No Warpgate SSH recording'):
             warpgate.verify_recording(api, 'marker')

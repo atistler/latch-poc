@@ -32,10 +32,14 @@ explains installation order and resource requirements.
 | Follow installation logs | `latch-lab logs` |
 | Inspect lab containers and host status | `latch-lab status` |
 | Provision Linux and network-device access | `latch-lab provision` |
+| Enable RDP on an opted-in Lima Windows target | `latch-lab windows-enable-rdp --target WINDOWS_TARGET_ID` |
 | Verify real Linux target access and certificate policy | `latch-lab verify` |
 | Open the OpenStack host shell | `latch-lab host-shell` |
 | Inspect a certificate from the separate operator signing policy | `latch-lab certificate` |
 | Stop services and the Linux host, retaining state | `latch-lab down` |
+
+For Windows setup prerequisites, grant restrictions and recovery, see
+[explicit lab RDP setup](windows-access.md#enable-rdp-explicitly-in-the-local-lab).
 
 `latch-lab host-shell` opens the Linux **OpenStack host**, where the `stack` account
 can use sudo. `latch connect --grant GRANT_UUID` opens a session on the grant's

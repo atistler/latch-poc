@@ -12,7 +12,7 @@ done
 ip netns list | grep qrouter-
 if [[ -f "$DATA/acceleration.json" ]]; then
     cat "$DATA/acceleration.json"
-    instance=$(openstack server show latch-vm -f value -c OS-EXT-SRV-ATTR:instance_name)
+    instance=$(openstack server show latch-linux-target -f value -c OS-EXT-SRV-ATTR:instance_name)
     expected=$(jq -r .virt_type "$DATA/acceleration.json")
     virsh dumpxml "$instance" > "$DATA/verified-domain.xml"
     python3 - "$DATA/verified-domain.xml" "$expected" <<'PY'

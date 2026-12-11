@@ -1,14 +1,15 @@
 # Current validation status
 
 The [Windows RDP account report](reports/2026-12-10-windows-rdp-accounts.md)
-records deployed Identity-based shared SSH/RDP accounts and a real native RDP
-login as `adam2444`. The gateway session closed about one second after expiry;
-all Windows grants subsequently reached `revoked` with no retained credential
-files. The targeted Python suite ran 72 tests (one skipped), and all 35
-PowerShell account checks passed. A usable desktop, live SSH/RDP overlap and
-recording playback remain unverified: Windows stalled during profile setup.
-Internal Identity token retrieval subsequently recovered; live validation of the
-latest cleanup fix remains pending.
+records real Identity authentication, a usable native RDP desktop as `adam2444`
+and concurrent SSH with the same account SID. Gateway expiry closed both observed
+RDP sessions within a quarter second; all grants completed cleanup with no retained
+credential files. The full Windows lifecycle matrix and RDP recording playback
+remain unverified. The report separates this acceptance from earlier failed runs.
+The isolated Windows branch ran 479 Python tests (473 passed, six skipped) and
+36 passing PowerShell account checks. After merging `main` on December 11, the
+combined branch passed 503 of 509 Python tests (six skipped) and all 36 PowerShell
+checks; this regression run did not repeat live desktop acceptance.
 
 The [Kubernetes browser replay report](reports/2026-12-10-kubernetes-replay.md)
 records 61 passing Playwright/Chrome checks against four retained TTY exec/attach
@@ -31,9 +32,9 @@ real internal Identity authentication, Windows Server 2025 x64 first boot,
 CA-only SSH through pinned gateway/target keys, a temporary standard actor,
 replayable recording and completed grant cleanup. This supersedes the earlier
 Identity-token and Windows-SSH pending statements below for this local target.
-Native RDP authentication is covered by the later report above. Desktop
-acceptance, cloud-image/config-drive deployment and the full Windows lifecycle
-acceptance matrix remain pending.
+Usable native RDP and shared SSH/RDP identity are covered by the report above.
+Cloud-image/config-drive deployment and the full Windows lifecycle matrix remain
+pending.
 
 The [Kubernetes streaming report](reports/2026-12-09-kubernetes-streaming.md)
 records 71 passing live checks for native kubectl exec, attach and port-forward
@@ -65,8 +66,11 @@ integration. Streaming operations are covered by the later report above;
 production recovery/retention remain unvalidated.
 
 The [2026-12-07 preconfigured Windows RDP report](reports/2026-12-07-preconfigured-windows-rdp.md)
-records the current bootstrap scope: RDP is externally configured and checked
-read-only; config-drive PFX delivery is removed. The full suite ran 474 tests,
+records the bootstrap scope at that date: RDP was externally configured and
+checked read-only during bootstrap; config-drive PFX delivery was removed.
+The current bootstrap no longer requires RDP readiness. RDP grant requests
+perform the local check and surface disabled or misconfigured RDP to the actor;
+this change does not establish new live acceptance. The full suite ran 474 tests,
 with 468 passed and six skipped; the separate PowerShell account fixture passed
 29 checks. Seven disposable OpenBao/OpenSSH/Warpgate/nginx integration tests also
 passed. Live Windows Server acceptance remains pending.
@@ -89,9 +93,11 @@ and remaining acceptance requirements. Real Windows first boot, CA-only SSH and 
 temporary SSH/RDP account cleanup/sweep, and the updated full Lima/Nova/Identity
 workflow are not yet live validated. Current Windows uses CA-only SSH and
 per-grant temporary RDP accounts; earlier fixed-password evidence does not validate
-this design. Optional OpenStack-managed Windows networking and bootstrap's
-read-only validation of preconfigured RDP also require real target acceptance.
-RDP listener, certificate and firewall provisioning are external prerequisites;
+this design. Optional OpenStack-managed Windows networking and runtime
+read-only RDP validation also require real target acceptance. Bootstrap must
+succeed with RDP disabled; the CLI must report failed RDP readiness on a grant
+request. RDP listener, certificate and firewall provisioning are required for
+RDP access, independently of bootstrap;
 config-drive PFX delivery is no longer supported.
 
 The following dated results describe earlier deployed versions. They establish

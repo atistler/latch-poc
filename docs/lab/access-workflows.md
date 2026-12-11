@@ -17,8 +17,8 @@ revoke the grant. **TTL** means the requested lifetime, in seconds.
 | --- | --- | --- |
 | Who is requesting access? | Internal Identity validates the token from `tok`; Latch requires the `Racker` role. | Same check. |
 | Which target may they use? | Latch checks the trusted server inventory and actor permissions. | Latch checks the device inventory and permitted device roles. |
-| How does the target accept the login? | Linux: an OpenBao-signed SSH certificate. Windows: a CA certificate for SSH or a grant-specific local-account password for RDP. | Warpgate supplies a temporary LDAP password; the device checks it through TACACS+. |
-| What may they do after login? | Linux: a temporary actor-named account with `standard` or `admin` privileges. Windows: a temporary standard actor SSH account or temporary RDP grant account. | TACACS+ authorizes each command for `readonly`, `operator` or `admin`. |
+| How does the target accept the login? | Linux: an OpenBao-signed SSH certificate. Windows: a CA certificate for SSH or a temporary shared actor-account password for RDP. | Warpgate supplies a temporary LDAP password; the device checks it through TACACS+. |
+| What may they do after login? | Linux: a temporary actor-named account with `standard` or `admin` privileges. Windows: a temporary standard Identity-named account shared across SSH and RDP leases. | TACACS+ authorizes each command for `readonly`, `operator` or `admin`. |
 
 The laptop makes one SSH connection to Warpgate. Warpgate makes a second SSH
 connection to the target and records the terminal traffic it handles. The
@@ -218,11 +218,10 @@ endpoint used for actor and restricted management access, optional verified-TLS/
 RDP endpoint and optional OpenStack `network` object. Without `network`, its
 reachability must be explicitly preconfigured. SSH uses
 short-lived CA certificates and a temporary standard actor-account lease; no
-fixed target password is stored. Same-actor SSH grants share an account until
-its final lease ends. Each RDP grant
-uses restricted management `latch` SSH and its forced helper to create an
-independent temporary `lat_<16 UUIDhex>` account/password. These UUID-derived
-RDP names are an implementation difference from the intended actor-named model.
+fixed target password is stored. Same-actor SSH and RDP grants share an account until
+its final transport lease ends. RDP uses restricted management `latch` SSH and its forced
+helper to create or retain that same Identity-named standard account. Overlapping
+RDP grants retain one upstream password; per-grant credentials belong to the gateway.
 Domain controllers are unsupported because this workflow requires local accounts.
 
 Use `latch grant --target WINDOWS_TARGET --transport ssh --ttl 300` or
@@ -235,19 +234,23 @@ legs; the laptop listener defaults to `localhost:9203`. Browser RDP is blocked.
 Windows provisioning uses the shared renderer to produce self-contained
 config-drive `user_data` for stock ConfigDriveService/elevated UserDataPlugin,
 including on Nova-backed Ironic without HTTP metadata. No image plugin or fixed
-account-password delivery is needed. RDP must already be enabled and correctly
-configured with NLA/TLS, a bound trusted certificate/private key and restricted
-firewall policy. Latch validates local RDP readiness read-only; its launch artifact
+account-password delivery is needed. Bootstrap succeeds with RDP enabled or
+disabled and leaves its settings unchanged. When an actor requests RDP, Latch
+checks local readiness through management SSH and reports disabled or
+misconfigured RDP through the CLI. A usable RDP session requires operator-configured
+NLA/TLS, a bound trusted certificate/private key and restricted firewall policy.
+The launch artifact
 contains public configuration only. Stock Windows does not consume the API's vendor_data2.json envelope.
 See [vendor-data integration](../guides/vendor-data.md) and
 [Windows acceptance](windows-access.md).
 
-Revoke/expiry closes gateway admission and sessions, then logs off that temporary
-RDP account's Windows sessions and deletes it. Independent grants remain usable.
-API retries and a minute SYSTEM sweep handle incomplete/expired SSH/RDP leases; an
-unreachable target can delay cleanup. The final SSH lease removes its actor
-account; only the restricted management identity remains. Real Windows first boot, SSH/RDP and account cleanup acceptance
-remain pending an available Windows Server; this guide does not claim they passed.
+Revoke/expiry closes gateway admission and sessions. Ending the final RDP lease
+logs off the actor's Windows sessions and removes its RDP membership while preserving
+any SSH lease. Ending the final SSH lease preserves any active RDP desktop.
+The final lease across both transports deletes the owned actor account; independent
+actors remain usable. API retries and a minute SYSTEM sweep handle incomplete or
+expired leases; an unreachable target can delay cleanup. See the
+[validation status](../validation/status.md) for recorded acceptance and remaining gaps.
 
 The separate `latch-lab certificate` command is a certificate-policy diagnostic,
 not an actor login path. See [API reference](../reference/api.md).
@@ -275,7 +278,7 @@ an established SSH session.
 
 For Linux targets, account cleanup precedes network cleanup, which waits until no other unreleased grant needs the
 same VM. Windows cleanup closes gateway connections and releases the temporary SSH
-actor-account lease or logs off/deletes the temporary RDP grant account. For devices, routing remains in place; cleanup removes the temporary
+actor-account lease or ends its RDP membership/sessions; the final transport lease deletes the owned actor account. For devices, routing remains in place; cleanup removes the temporary
 gateway admission and LDAP account. A server or device provisioning failure can
 therefore leave temporary resources awaiting cleanup even when the CLI reports
 failure. Avoid issuing repeated grants to diagnose a dependency outage; inspect

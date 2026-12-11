@@ -8,7 +8,7 @@ read-only disk containing provisioning data, when it creates a VM. Updating the
 API response, rebooting the VM or rerunning `latch-lab provision` does not replace
 that disk or rerun cloud-init with new data.
 
-The current provisioning helper expects one primary `latch-vm` and rejects
+The current provisioning helper expects one primary `latch-linux-target` and rejects
 unexpected inventory changes. The lab firewall also fixes the allowed external
 SSH port at `22001`. A parallel replacement therefore needs reviewed inventory,
 gateway and firewall changes; assigning another forwarding port alone is not

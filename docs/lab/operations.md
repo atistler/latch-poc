@@ -40,6 +40,33 @@ gateway setup and starts the device feature. It can interrupt shared gateway
 sessions and can refuse changed inventory or host-key pins. It does not
 recreate an existing VM's config drive.
 
+Provisioning migrates the old OpenStack network `latch-provider` and subnet
+`latch-provider-subnet` to `latch-target-management` and
+`latch-target-management-subnet` in place. Their UUIDs, router gateway and existing
+floating IPs are preserved. New labs use the new names. If old and new resources
+both exist, provisioning stops for explicit reconciliation instead of creating
+or replacing resources. An interrupted migration can be rerun. The Docker/Linux
+bridge stays `latch-provider` because the new OpenStack name exceeds Linux's
+15-character interface-name limit.
+
+The same provisioning pass renames tenant network/subnet `latch-tenant` /
+`latch-tenant-subnet` to `latch-customer-tenant` /
+`latch-customer-tenant-subnet`, and VM/port `latch-vm` / `latch-vm-port` to
+`latch-linux-target` / `latch-linux-target-port`. These changes also preserve
+UUIDs and attachments, refuse conflicting old/new resources and tolerate a
+partially completed rename. For an older stopped lab, run `latch-lab up` first;
+startup can resume the legacy `latch-vm` name. Then run `latch-lab provision` to
+migrate names before relying on the updated operational commands. Startup refuses
+ambiguous current/legacy target names instead of starting either VM.
+
+Compose networks now use `service_management`, `gateway_transit` and
+`device_target_management`. For an existing lab, finish active grants and
+sessions, then run `latch-lab down` followed by `latch-lab up`. Startup removes
+retired network names and their stopped Compose containers before creating the
+replacement networks on the same subnets. Named volumes are retained. Migration
+refuses running services, unmanaged attachments or anonymous volumes rather
+than interrupting or discarding them.
+
 ## What startup checks
 
 `up` checks API responses, Nova compute, Neutron agents and the existing Neutron
@@ -49,7 +76,7 @@ still missing after 90 seconds, recovery restarts Neutron RPC and its L3, DHCP
 and Open vSwitch agents once. That service-recovery stage has a ten-minute
 deadline.
 
-The next stage starts `latch-vm` if Nova reports `SHUTOFF` and waits for both Nova
+The next stage starts `latch-linux-target` if Nova reports `SHUTOFF` and waits for both Nova
 `ACTIVE` and a running libvirt guest. That stage has a separate polling budget
 of up to 180 iterations with two-second pauses, plus command timeouts. A VM in
 `ERROR` stops recovery for investigation. Neither Nova `ACTIVE` nor a running

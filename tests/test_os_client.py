@@ -1,9 +1,13 @@
 """OS client routing and secret-safe native RDP preparation."""
 import json
+from contextlib import redirect_stdout, redirect_stderr
+import io
 from pathlib import Path
 import sys
 import tempfile
+import subprocess
 import unittest
+import urllib.error
 from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
@@ -13,6 +17,38 @@ import server_integration as servers
 
 
 class OSClient(unittest.TestCase):
+    def test_rdp_readiness_body_survives_remote_http_client(self):
+        message = 'RDP is not enabled on the target server'
+        def remote(arguments, **options):
+            output, errors = io.StringIO(), io.StringIO()
+            response = urllib.error.HTTPError('http://api/v1/grants', 409, 'Conflict', {},
+                io.BytesIO(json.dumps({'detail': message}).encode()))
+            with patch.object(sys, 'stdin', io.StringIO(options['input'])), \
+                 patch('urllib.request.urlopen', side_effect=response), redirect_stdout(output), redirect_stderr(errors):
+                with self.assertRaises(SystemExit) as exit_:
+                    exec(arguments[-1], {})
+            self.assertEqual(exit_.exception.code, 1)
+            raise subprocess.CalledProcessError(1, arguments, output=output.getvalue(), stderr=errors.getvalue())
+        with patch.object(servers.identity_client, 'internal_token', return_value='token'), \
+             patch.object(servers, 'compose', side_effect=lambda arguments, options: arguments), \
+             patch.object(servers.subprocess, 'run', side_effect=remote):
+            with self.assertRaisesRegex(servers.APIRequestError, '^'+message+'$'):
+                servers.request({}, 'POST', '/v1/grants', {})
+
+    def test_rdp_readiness_api_errors_reach_actor_without_other_upstream_details(self):
+        for detail in ('RDP is not enabled on the target server',
+                       'RDP is not configured correctly on the target server', 'private upstream detail'):
+            failure = subprocess.CalledProcessError(1, ['docker'],
+                output=json.dumps({'rdp_readiness': detail}), stderr='Linux target adapter HTTP 409\n')
+            with self.subTest(detail=detail), patch.object(servers.identity_client, 'internal_token', return_value='private-token'), \
+                 patch.object(servers, 'compose', return_value=['docker']), \
+                 patch.object(servers.subprocess, 'run', side_effect=failure):
+                with self.assertRaises(servers.APIRequestError) as error:
+                    servers.request({}, 'POST', '/v1/grants', {})
+                self.assertEqual(error.exception.status_code, 409)
+                expected = detail if detail.startswith('RDP ') else 'Linux target adapter request failed: HTTP 409'
+                self.assertEqual(str(error.exception), expected)
+
     def setUp(self):
         temporary = tempfile.TemporaryDirectory(prefix='Latch OS ')
         self.addCleanup(temporary.cleanup)
