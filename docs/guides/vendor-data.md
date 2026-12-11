@@ -150,8 +150,8 @@ inventory. Existing `legacy` targets remain cleanable but reject new grants.
 
 ## Windows guest contract
 
-Use an x64 **Windows Server** standalone or member server with Windows PowerShell
-5.1 or later and stock Cloudbase-Init already supporting OpenStack
+Use a standalone or member Windows target with Windows PowerShell 5.1 or later
+and stock Cloudbase-Init already supporting OpenStack
 `ConfigDriveService` and elevated `UserDataPlugin`. Verify those standard image
 capabilities and config-drive device support; no custom plugin, image-installed
 Latch extension or Cloudbase-Init configuration change is required. See the
@@ -163,7 +163,8 @@ Standalone Ironic deployment without Nova is outside this runbook.
 OpenSSH Server must be present or installable from an available capability source.
 See [Microsoft's installation instructions](https://learn.microsoft.com/en-us/windows-server/administration/openssh/openssh_install_firstuse).
 Domain controllers lack the local account database required by this integration
-and are unsupported. Windows 11 does not meet Windows Server acceptance.
+and are unsupported. Windows Server acceptance remains distinct from the
+Windows 11 Arm lab target; record the actual edition and architecture tested.
 Cloudbase-Init's default `CreateUserPlugin` creates an administrator before user
 data; its username must differ from `latch` and any actor login. A retained
 legacy `account_name`, such as `latch_access`, is only a cleanup marker for an
@@ -197,7 +198,9 @@ Before launching:
    Latch checks local RDP readiness on RDP grant requests; bootstrap does not
    require it. Disabled or misconfigured RDP is reported to the actor by the CLI.
    Latch does not issue, import or bind certificates, configure RDP services or
-   alter RDP firewall rules.
+   alter RDP firewall rules during bootstrap or actor grants. The separate
+   [lab-only RDP setup action](../lab/windows-access.md#enable-rdp-explicitly-in-the-local-lab)
+   requires explicit target opt-in and is outside this provisioning contract.
    See [Microsoft's listener certificate guidance](https://learn.microsoft.com/en-us/troubleshoot/windows-server/remote/remote-desktop-listener-certificate-configurations).
 3. Verify `ConfigDriveService` can read the drive on the chosen VM/Ironic node
    and `UserDataPlugin` runs elevated. The Nova/Ironic deployment must attach

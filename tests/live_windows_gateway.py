@@ -1,10 +1,11 @@
-"""Opt-in Windows Server SSH and native RDP acceptance, never run by discovery.
+"""Opt-in Windows Server/Windows 11 SSH and native RDP acceptance.
 
 Prepare config/windows/inventory.example.json as real trusted inventory, run the
-config-drive bootstrap on an x64 Windows Server target with SSH CA trust,
+config-drive bootstrap on a 64-bit Windows Server or Windows 11 target with SSH CA trust,
 install its RDP issuing CA in the gateway, and deploy the reviewed configuration.
 
   python tests/live_windows_gateway.py --run --target win-server-acceptance
+  python tests/live_windows_gateway.py --run --target win-arm64 --expected-platform windows11 --expected-architecture arm64
 
 Creates only its own grants and revokes them in finally. Native RDP requires an
 installed client and an operator to complete its credential prompt. Passwords
@@ -35,6 +36,17 @@ import urllib.parse
 
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def supported_platform(data, expected_platform='any', expected_architecture='any'):
+    """Validate actual CIM evidence; OSArchitecture alone does not identify Arm."""
+    product = data['product_type']
+    platform = 'server' if product == 3 else 'windows11' if product == 1 and int(data['build_number']) >= 22000 else None
+    architecture = {9: 'x64', 12: 'arm64'}.get(data['processor_architecture'])
+    return (platform is not None and architecture is not None and data['domain_role'] < 4
+            and '64' in data['architecture']
+            and expected_platform in ('any', platform)
+            and expected_architecture in ('any', architecture))
 
 
 def powershell(source):
@@ -119,9 +131,11 @@ class Harness:
         grant = self.issue('ssh')
         source = '''$ErrorActionPreference='Stop';
 $os=Get-CimInstance Win32_OperatingSystem; $machine=Get-CimInstance Win32_ComputerSystem;
+$processor=Get-CimInstance Win32_Processor | Select-Object -First 1;
 $principal=New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent());
 $rdp=Get-ItemProperty 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Terminal Server\\WinStations\\RDP-Tcp';
-@{os=$os.Caption;version=$os.Version;product_type=[int]$os.ProductType;
+@{os=$os.Caption;version=$os.Version;build_number=$os.BuildNumber;product_type=[int]$os.ProductType;
+processor_architecture=[int]$processor.Architecture;
 architecture=$os.OSArchitecture;domain_role=[int]$machine.DomainRole;username=$env:USERNAME;
 administrator=$principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator);
 nla=([int]$rdp.UserAuthentication -eq 1);tls=([int]$rdp.SecurityLayer -eq 2)}|ConvertTo-Json -Compress'''
@@ -132,13 +146,13 @@ nla=([int]$rdp.UserAuthentication -eq 1);tls=([int]$rdp.SecurityLayer -eq 2)}|Co
             data = json.loads(response.stdout.strip())
         except ValueError:
             raise RuntimeError('Windows SSH probe did not return valid platform evidence') from None
-        if (data['product_type'] != 3 or data['domain_role'] >= 4 or '64' not in data['architecture']
+        if (not supported_platform(data, self.args.expected_platform, self.args.expected_architecture)
                 or data['administrator'] or data['username'].lower() != self.expected_username
                 or data['nla'] is not True or data['tls'] is not True):
-            raise RuntimeError('Target must be x64 Windows Server, non-DC, standard local account, NLA and TLS')
+            raise RuntimeError('Target must match the expected 64-bit Windows platform, non-DC, standard local account, NLA and TLS')
         print(json.dumps({'windows_target': data}, sort_keys=True))
         self.revoke(grant)
-        self.checks.append('Windows Server/non-DC/x64 and standard account verified through real SSH; NLA/TLS required')
+        self.checks.append('Windows platform/build/processor architecture, non-DC and standard account verified through real SSH; NLA/TLS required')
 
     def account_identity(self, grant):
         source = "@{username=$env:USERNAME;sid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value}|ConvertTo-Json -Compress"
@@ -310,13 +324,17 @@ nla=([int]$rdp.UserAuthentication -eq 1);tls=([int]$rdp.SecurityLayer -eq 2)}|Co
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--run', action='store_true', help='Explicitly authorize creating short-lived acceptance grants')
-    parser.add_argument('--target', required=True, help='Configured real Windows Server target ID')
+    parser.add_argument('--target', required=True, help='Configured real Windows Server or Windows 11 target ID')
+    parser.add_argument('--expected-platform', choices=('any', 'server', 'windows11'), default='any',
+                        help='Require this Windows product family in real CIM evidence')
+    parser.add_argument('--expected-architecture', choices=('any', 'x64', 'arm64'), default='any',
+                        help='Require this native processor architecture in real CIM evidence')
     parser.add_argument('--latch-executable', default='latch', help='Installed latch CLI executable')
     parser.add_argument('--untrusted-rdp-target', help='Preconfigured negative target with an untrusted upstream RDP certificate')
     parser.add_argument('--check-direct-denial', action='store_true', help='This client is outside all target source allowlists')
     args = parser.parse_args()
     if not args.run:
-        parser.error('Live Windows acceptance requires --run and a reachable bootstrapped Windows Server target')
+        parser.error('Live Windows acceptance requires --run and a reachable bootstrapped Windows target')
     try:
         Harness(args).run()
     except (RuntimeError, OSError, subprocess.SubprocessError, KeyError, ValueError):

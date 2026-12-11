@@ -112,7 +112,7 @@ function Assert-LatchRdpRequest {
     param($Request)
     if (-not $Request.ContainsKey('operation') -or $Request['operation'] -isnot [string]) { throw 'Missing operation' }
     $operation = $Request['operation']
-    if ($operation -ceq 'check_rdp') { $fields=@('operation','name','port') }
+    if ($operation -cin @('check_rdp','enable_rdp')) { $fields=@('operation','name','port') }
     elseif ($operation -ceq 'sweep') { $fields=@('operation') }
     elseif ($operation -ceq 'ensure') { $fields=@('operation','grant_id','username','expires_at','password') }
     elseif ($operation -ceq 'release') { $fields=@('operation','grant_id','username','expires_at') }
@@ -122,7 +122,8 @@ function Assert-LatchRdpRequest {
     else { throw 'Invalid operation' }
     if ($Request.Count -ne $fields.Count) { throw 'Invalid fields' }
     foreach ($field in $Request.Keys) { if ($fields -cnotcontains $field) { throw 'Invalid field' } }
-    if ($operation -ceq 'check_rdp') {
+    if ($operation -cin @('check_rdp','enable_rdp')) {
+        if ($operation -ceq 'enable_rdp' -and $Request['port'] -ne 3389) { throw 'Lab RDP port must be 3389' }
         if ($Request['port'] -isnot [long] -or $Request['port'] -lt 0 -or $Request['port'] -gt 65535) { throw 'Invalid RDP port' }
         if ($Request['name'] -isnot [string] -or $Request['name'] -cnotmatch '^(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9.:-]*[A-Za-z0-9])?$') { throw 'Invalid endpoint identity' }
         return
@@ -661,6 +662,13 @@ function Invoke-LatchRdpAccountHelper {
             $request=ConvertFrom-LatchRdpRequest ([string]::new($buffer,0,$length))
         }
         Assert-LatchRdpRequest $request
+        if ($request['operation'] -ceq 'enable_rdp') {
+            $labHelper=Join-Path $PSScriptRoot 'enable-rdp.ps1'
+            $labPolicy=Join-Path $PSScriptRoot 'lab-rdp-policy.json'
+            foreach ($path in @($labHelper,$labPolicy)) { Assert-LatchRdpNoReparse $path; Assert-LatchRdpPrivateAcl $path }
+            . $labHelper
+            return Enable-LatchLabRdp -Name $request['name'] -Port $request['port'] -PolicyPath $labPolicy
+        }
         if ($request['operation'] -ceq 'check_rdp') { return Get-LatchRdpReadiness -Name $request['name'] -ExpectedPort $request['port'] }
         Initialize-LatchRdpState
         $lockPath=Join-Path $script:LatchRdpStatePath '.lock'

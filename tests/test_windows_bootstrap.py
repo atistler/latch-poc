@@ -10,6 +10,43 @@ import unittest
 
 @unittest.skipUnless(shutil.which('pwsh'), 'PowerShell is required for bootstrap validation')
 class WindowsBootstrapChecks(unittest.TestCase):
+    def test_live_platform_evidence_distinguishes_arm64_from_x64(self):
+        from tests.live_windows_gateway import supported_platform
+        data = {'product_type': 1, 'build_number': '26100', 'domain_role': 1,
+                'architecture': '64-bit', 'processor_architecture': 12}
+        self.assertTrue(supported_platform(data, 'windows11', 'arm64'))
+        self.assertFalse(supported_platform(data, 'server', 'arm64'))
+        self.assertFalse(supported_platform(data, 'windows11', 'x64'))
+        self.assertFalse(supported_platform(dict(data, build_number='19045')))
+        self.assertFalse(supported_platform(dict(data, domain_role=4)))
+        self.assertFalse(supported_platform(dict(data, processor_architecture=0)))
+        self.assertTrue(supported_platform(dict(data, product_type=3, processor_architecture=9), 'server', 'x64'))
+
+    def test_windows_11_arm64_and_x64_are_supported_without_accepting_older_clients_or_dcs(self):
+        fixture = r'''
+        function Test-WindowsPlatform {
+            $os=[pscustomobject]@{ProductType=1;BuildNumber='26100';OSArchitecture='ARM 64-bit Processor'}
+            $machine=[pscustomobject]@{DomainRole=1}
+            switch($script:scenario) {
+                'windows11-x64' {$os.OSArchitecture='64-bit'}
+                'first-windows11' {$os.BuildNumber='22000'}
+                'windows10' {$os.BuildNumber='19045'}
+                'missing-build' {$os.BuildNumber=$null}
+                'invalid-build' {$os.BuildNumber='unknown'}
+                '32-bit' {$os.OSArchitecture='32-bit'}
+                'domain-controller' {$os.ProductType=2;$machine.DomainRole=4}
+                'dc-role' {$machine.DomainRole=5}
+                'server' {$os.ProductType=3;$os.BuildNumber='20348';$os.OSArchitecture='64-bit';$machine.DomainRole=3}
+                'unknown-product' {$os.ProductType=0}
+            }
+            Assert-LatchWindowsServer -OperatingSystem $os -ComputerSystem $machine
+        }
+        '''
+        self.check_cases(fixture, 'Test-WindowsPlatform', [
+            ('windows11-arm64', True), ('windows11-x64', True), ('first-windows11', True),
+            ('windows10', False), ('missing-build', False), ('invalid-build', False), ('32-bit', False),
+            ('domain-controller', False), ('dc-role', False), ('server', True), ('unknown-product', False)])
+
     def test_bootstrap_validation_does_not_require_rdp_configuration(self):
         fixture = r'''
         $env:ProgramData='/unused-programdata'

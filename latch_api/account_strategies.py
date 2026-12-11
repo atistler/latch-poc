@@ -14,6 +14,9 @@ class LocalAccountManagement:
     def release(self, target, lease):
         return self.helper.release(target, lease)
 
+    def check_rdp(self, target):
+        return self.helper.check_rdp(target)
+
     def __repr__(self):
         return 'LocalAccountManagement()'
 

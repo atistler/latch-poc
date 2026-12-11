@@ -1,11 +1,13 @@
-# Windows Server acceptance target
+# Windows acceptance target
 
-This runbook adds a real Windows Server target to the lab's OS inventory. The
+This runbook adds a real Windows target to the lab's OS inventory. The
 [inventory template](../../config/windows/inventory.example.json) describes a
 target configuration, **not a deployed VM or successful acceptance result**.
-Use a reachable x64 Windows Server standalone/member server. Domain controllers
-are unsupported because this workflow requires local accounts. No Windows media
-or evaluation VM is downloaded or created automatically.
+Use a reachable Windows edition that supports incoming RDP when desktop access
+is required. The Apple Silicon lab is moving to Windows 11 Arm; the recorded
+Server 2025 x64 results below describe the previous target. Domain controllers
+are unsupported because this workflow requires local accounts. The image
+preparation examples below do not automatically download or create a VM.
 
 The [2026-12-09 deployment report](../validation/reports/2026-12-09-windows-ssh.md)
 records a deployed local target, `win-server-2025`, with real Identity-backed,
@@ -15,8 +17,20 @@ the exact-IP OpenSSH compatibility workaround. The
 records a usable native RDP desktop as `adam2444` and concurrent SSH with the
 same SID. The full lifecycle matrix and RDP recording playback remain unverified.
 
-## Prepare a Windows Server image
+## Prepare a Windows image
 
+For the Apple Silicon lab, install official Windows 11 Arm media into a fresh
+Arm64 image. Use the Lima host's Arm KVM acceleration, UEFI, TPM 2.0 and signed
+Arm64 storage/network drivers. Verify the actual Nova guest's architecture,
+KVM acceleration, UEFI and TPM before treating the image as ready. The current
+Nova/libvirt stack selects firmware with Secure Boot disabled; the presence of
+Microsoft-enrolled AAVMF firmware on the host does not establish Secure Boot in
+the guest. Record that limitation explicitly. Use the unmodified official
+installer; do not bypass setup requirements or enable test signing. An x64 disk
+cannot become an Arm64 installation through format conversion. Arm deployment
+and desktop acceptance are still pending; preserve the earlier x64 disk for recovery.
+
+The following Server 2025 example documents preparation of the earlier x64 target.
 If no suitable target exists, use the official
 [Microsoft Windows Server 2025 evaluation ISO or VHDX](https://www.microsoft.com/en-us/evalcenter/download-windows-server-2025).
 The evaluation expires after 180 days and requires internet activation within
@@ -67,8 +81,9 @@ constraint; a native RDP client is still required for acceptance.
 
 ## Prepare the target
 
-Use a VM or physical server with adequate installed-OS/update storage. The default
-ARM Linux Lima lab does not include a Windows Server target; a remote target is suitable.
+Use a VM or physical server with adequate installed-OS/update storage. The Linux
+Lima provisioning flow does not automatically prepare Windows media or install
+Windows; a separately prepared local Nova guest or remote target is suitable.
 For Nova VMs or Nova-backed Ironic nodes, follow the complete
 [Windows guest contract](../guides/vendor-data.md#windows-guest-contract): render
 self-contained PowerShell with `scripts/windows/render-user-data.py`, then launch
@@ -153,6 +168,54 @@ guarantee. Verify SIDs/ownership, CA-only SSH, denied interactive management log
 standard SSH/RDP restrictions, helper ACLs and scheduled sweep. Before RDP access,
 separately verify certificate binding, services and effective firewall. Preserve ownership markers during repair.
 
+## Enable RDP explicitly in the local lab
+
+The lab provides an operator action for a selected Lima-managed Windows target
+with dynamically managed Neutron networking:
+
+```sh
+latch-lab windows-enable-rdp --target WINDOWS_TARGET_ID
+```
+
+This action is separate from actor grants and ordinary Windows bootstrap. Before
+using it, an operator must explicitly opt the target into lab setup by running
+bootstrap from a trusted elevated console with `-EnableLabRdpSetup`,
+`-LabRdpEndpoint <inventory-RDP-host>` and the normal SSH CA/source parameters.
+The protected policy pins that exact inventory endpoint and TCP 3389. That switch installs a protected lab setup policy and
+helper; it does not enable RDP. The default bootstrap does not authorize lab RDP
+setup. This opt-in is for disposable lab targets; customer RDP configuration
+remains under the customer's management process.
+
+Revoke all outstanding Linux, Windows, Kubernetes and device grants and close
+active gateway sessions before running the command; setup refuses them. The
+command stops the running API services for exclusive setup, restarts the gateway
+to reload certificate trust and restores the API services that were running.
+This interrupts shared lab gateway availability.
+It uses the pinned SSH management path and a temporary SSH DNAT rule to run the
+protected helper. It enables the RDP service/listener on TCP 3389, requires
+NLA, TLS and high encryption, and scopes the Windows firewall to the gateway
+sources from bootstrap policy. Lab setup requires exact gateway IPv4 addresses
+or `/32` sources. Overlapping broad inbound allow rules and managed/GPO RDP rules
+are rejected; correct their effective policy before retrying. It creates or reuses an owned lab certificate
+matching the target endpoint: RSA 3072, twelve-month validity and a non-exportable
+private key. It installs the public certificate in the gateway trust store and
+persists it under the gateway configuration at
+`/config/windows-rdp-ca/<SHA256>.crt`, so gateway startup restores trust. No
+private key is copied to the laptop or gateway. It does not create RDP DNAT or
+grant actor access. Normal RDP grant requests still
+validate readiness and dynamically create the gateway-only RDP path; final-grant
+cleanup removes that path. The command cleans up its temporary SSH forwarding.
+
+If setup fails, inspect its error and correct the bootstrap opt-in, supported
+Windows edition, pinned SSH path or firewall policy before retrying. Partial
+target configuration can remain after failure; this action is not a transaction.
+Rerunning reuses an owned valid certificate. Confirm the original API services have restarted and
+that temporary forwarding has been removed before proceeding.
+
+A successful setup command is not desktop acceptance. Verify certificate trust at
+the gateway, request an RDP grant, open a native client and exercise revoke/expiry
+and rule cleanup using the acceptance procedure below.
+
 ## Configure Latch
 
 1. Add the Windows template to `.state/lima/vm/inventory.json` alongside Linux
@@ -198,7 +261,7 @@ TLS verification must remain enabled. The harness does not alter that resource.
 There is no fixed target-password negative fixture. Direct-path checks only
 establish denial when run from outside all allowed source CIDRs.
 
-Required evidence includes Windows Server/x64/non-DC identity; temporary actor-account
+Required evidence includes the actual Windows edition, architecture and non-DC identity; temporary actor-account
 SSH creation, overlap/final-lease deletion with CA authentication and pinned host key; password/unsigned/wrong-principal
 SSH denial; SSH revoke/expiry and reconnect denial; real native RDP with NLA and
 both TLS boundaries; and rejection of untrusted target TLS and direct paths.

@@ -66,15 +66,21 @@ fi
 
 # A clean host shutdown can leave a tenant SHUTOFF. Also recover labs created
 # before Nova's resume_guests_state_on_host_boot setting was introduced.
-if jq -e 'any(.[]; .Name == "latch-vm")' <<< "$servers" >/dev/null; then
-    instance=$(timeout 10 openstack server show latch-vm -f value -c OS-EXT-SRV-ATTR:instance_name)
+# Older labs must start successfully before provision can migrate their names.
+tenant_name=$(jq -r '.[] | select(.Name == "latch-linux-target" or .Name == "latch-vm") | .Name' <<< "$servers")
+if [[ "$tenant_name" == *$'\n'* ]]; then
+    echo 'Multiple current/legacy Linux targets exist; resolve the duplicate explicitly.' >&2
+    exit 1
+fi
+if [[ -n "$tenant_name" ]]; then
+    instance=$(timeout 10 openstack server show "$tenant_name" -f value -c OS-EXT-SRV-ATTR:instance_name)
     started=false
     tenant_ready=false
     for ((i=0; i<180; i++)); do
-        state=$(timeout 10 openstack server show latch-vm -f value -c status)
+        state=$(timeout 10 openstack server show "$tenant_name" -f value -c status)
         [[ "$state" != ERROR ]] || { echo 'Tenant is in ERROR state' >&2; exit 1; }
         if [[ "$state" == SHUTOFF && "$started" == false ]]; then
-            timeout 30 openstack server start latch-vm
+            timeout 30 openstack server start "$tenant_name"
             started=true
         elif [[ "$state" == ACTIVE ]] && [[ $(timeout 10 virsh domstate "$instance" 2>/dev/null) == running ]]; then
             tenant_ready=true

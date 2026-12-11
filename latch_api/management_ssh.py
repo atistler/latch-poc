@@ -131,3 +131,4 @@ class GatewayAccountManager:
                     raise AccessError(self.platform + ' management admission cleanup failed') from None
             if rejection is not None:
                 raise rejection
+            return response

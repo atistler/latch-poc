@@ -161,6 +161,7 @@ def up(root, state, options, server_host_public_key, gateway):
     # Admission goes away before the old shared network path is retired.
     for collection, key, name, endpoint in (
             ('/targets', 'name', 'latch-vm', '/targets/'),
+            ('/targets', 'name', 'latch-linux-target', '/targets/'),
             ('/roles', 'name', 'latch-vm-access', '/role/')):
         for obj in gateway.request('GET', collection):
             if obj[key] == name:

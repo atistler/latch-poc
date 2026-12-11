@@ -220,8 +220,9 @@ trusted infrastructure already supplies explicitly preconfigured reachability.
 
 No `credential_file` or fixed Windows password is accepted. SSH uses a short-lived
 CA certificate and temporary standard actor-account lease; the restricted `latch`
-helper creates a different temporary local account/password for each RDP grant. No domain identity or built-in Administrator
-is an actor target account.
+helper creates or retains the same Identity-named standard account across SSH and RDP
+leases. Overlapping RDP grants retain the same upstream password. No domain identity
+or built-in Administrator is an actor target account.
 
 RDP targets require both `verify_tls: true` and `nla: true`. Install the target's
 issuing CA in the gateway system trust store. For a routed floating-IP endpoint,

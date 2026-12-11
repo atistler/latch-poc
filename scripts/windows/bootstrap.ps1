@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Prepare temporary actor accounts and restricted management on Windows Server.
+Prepare temporary actor accounts and restricted management on Windows Server or Windows 11.
 .DESCRIPTION
 Run in an elevated Windows PowerShell session on the target. RDP may be disabled
 or unconfigured: bootstrap prepares SSH and account management independently.
@@ -26,19 +26,30 @@ param(
     # Deprecated compatibility parameters; RDP readiness is checked at grant time.
     [string]$RdpDnsName,
     [string]$RdpCertificateThumbprint,
+    [switch]$EnableLabRdpSetup,
+    [string]$LabRdpEndpoint,
     [switch]$ValidateOnly
 )
 
 function Assert-LatchWindowsServer {
+    # Historical function name is retained for the config-drive wrapper.
     param([Parameter(Mandatory)]$OperatingSystem, [Parameter(Mandatory)]$ComputerSystem)
     if ([int]$ComputerSystem.DomainRole -ge 4 -or [int]$OperatingSystem.ProductType -eq 2) {
         throw 'Domain controllers are unsupported: a normal local account database is required.'
     }
-    if ([int]$OperatingSystem.ProductType -ne 3) {
-        throw 'A Windows Server target is required; Windows client editions do not satisfy acceptance.'
+    $productType = [int]$OperatingSystem.ProductType
+    if ($productType -eq 1) {
+        $build = 0
+        if (-not [int]::TryParse([string]$OperatingSystem.BuildNumber, [ref]$build) -or $build -lt 22000) {
+            throw 'Windows client targets require Windows 11 (build 22000 or newer).'
+        }
+        # Client edition RDP hosting capability is checked at RDP grant time.
+        # SSH bootstrap must also work when that optional service is unavailable.
+    } elseif ($productType -ne 3) {
+        throw 'A Windows Server or Windows 11 target is required.'
     }
     if ($OperatingSystem.OSArchitecture -notmatch '64') {
-        throw 'An x64 Windows Server target is required.'
+        throw 'A 64-bit Windows target (x64 or Arm64) is required.'
     }
 }
 
@@ -339,7 +350,7 @@ function Assert-LatchAdministrator {
 
 function Invoke-LatchWindowsBootstrap {
     $ErrorActionPreference = 'Stop'
-    # Reject DC/client targets before local-account queries or any modifications.
+    # Reject DC/unsupported OS targets before local-account queries or modifications.
     $os = Get-CimInstance Win32_OperatingSystem
     $machine = Get-CimInstance Win32_ComputerSystem
     Assert-LatchWindowsServer -OperatingSystem $os -ComputerSystem $machine
@@ -352,6 +363,7 @@ function Invoke-LatchWindowsBootstrap {
         $SshCaPublicKey -notmatch '^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp256) [A-Za-z0-9+/=]+(?: [^\r\n]*)?$') {
         throw 'Restricted gateway/management sources and public SSH CA are required.'
     }
+    if ($EnableLabRdpSetup -and $LabRdpEndpoint -cnotmatch '^(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9.:-]*[A-Za-z0-9])?$') { throw 'Lab RDP setup requires -LabRdpEndpoint matching the inventory RDP endpoint.' }
     foreach ($source in @($GatewaySources)+@($ManagementSources)) { Assert-LatchSourceAddress $source }
     $root = Join-Path $env:ProgramData 'Latch'
     $directory = Join-Path $root 'WindowsAccess'
@@ -408,6 +420,18 @@ function Invoke-LatchWindowsBootstrap {
         if (Test-Path -LiteralPath $helperPath) { Assert-LatchProtectedPath $helperPath; Remove-Item -LiteralPath $helperPath -Force }
         [IO.File]::WriteAllText($helperPath,$HelperScript,(New-Object Text.UTF8Encoding($false)))
         Assert-LatchProtectedPath $helperPath
+        # Lab-only privileged setup capability is absent unless explicitly installed.
+        $labHelper=Join-Path $directory 'enable-rdp.ps1'
+        $labPolicy=Join-Path $directory 'lab-rdp-policy.json'
+        foreach ($path in @($labHelper,$labPolicy)) {
+            if (Test-Path -LiteralPath $path) { Assert-LatchProtectedPath $path; Remove-Item -LiteralPath $path -Force }
+        }
+        if ($EnableLabRdpSetup) {
+            Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'enable-rdp.ps1') -Destination $labHelper
+            @{gateway_sources=@($GatewaySources);name=$LabRdpEndpoint;port=3389} | ConvertTo-Json | Set-Content -LiteralPath $labPolicy -Encoding UTF8
+            Assert-LatchProtectedPath $labHelper
+            Assert-LatchProtectedPath $labPolicy
+        }
         Protect-LatchDirectory (Split-Path -Parent $configuration)
         foreach ($path in @($configuration,(Join-Path $env:ProgramData 'ssh\latch_ca.pub'))) {
             if ((Test-Path -LiteralPath $path) -and ((Get-Item -LiteralPath $path -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'OpenSSH policy files cannot be reparse points.' }
@@ -438,7 +462,7 @@ function Invoke-LatchWindowsBootstrap {
     Assert-LatchLeaseTask
     Assert-LatchManagedFirewallRules -GatewaySources $GatewaySources -ManagementSources $ManagementSources
     Assert-LatchFirewallRules
-    [ordered]@{os=$os.Caption;version=$os.Version;architecture=$os.OSArchitecture;domain_controller=$false;actor_accounts='temporary';management_username='latch';rdp_readiness='checked_at_grant_time';gateway_sources=$GatewaySources;management_sources=$ManagementSources;validated_only=[bool]$ValidateOnly} | ConvertTo-Json -Depth 4
+    [ordered]@{os=$os.Caption;version=$os.Version;build_number=$os.BuildNumber;product_type=[int]$os.ProductType;architecture=$os.OSArchitecture;domain_controller=$false;actor_accounts='temporary';management_username='latch';rdp_readiness='checked_at_grant_time';gateway_sources=$GatewaySources;management_sources=$ManagementSources;validated_only=[bool]$ValidateOnly} | ConvertTo-Json -Depth 4
 }
 
 if ($MyInvocation.InvocationName -ne '.') { Invoke-LatchWindowsBootstrap }
