@@ -8,6 +8,76 @@ param([switch]$Sweep)
 
 $script:LatchRdpStatePath = 'C:\ProgramData\Latch\RdpLeases'
 
+function Read-LatchRdpDerLength {
+    param([byte[]]$Bytes, [ref]$Offset, [int]$Limit)
+    if ($Offset.Value -ge $Limit) { throw 'Truncated certificate SAN.' }
+    $length=[int]$Bytes[$Offset.Value]; $Offset.Value++
+    if ($length -band 128) {
+        $count=$length -band 127
+        if ($count -lt 1 -or $count -gt 2 -or $Offset.Value+$count -gt $Limit) { throw 'Invalid certificate SAN length.' }
+        $length=0
+        for ($i=0;$i -lt $count;$i++) { $length=($length*256)+$Bytes[$Offset.Value];$Offset.Value++ }
+    }
+    if ($length -gt $Limit-$Offset.Value) { throw 'Truncated certificate SAN value.' }
+    return $length
+}
+
+function Assert-LatchRuntimeRdpCertificateIdentity {
+    param($Certificate, [string]$Name)
+    # DnsNameList is unsuitable for IP identities: require typed SAN entries,
+    # never a common name or a DNS SAN containing the textual IP address.
+    $extensions=@($Certificate.Extensions | Where-Object { $_.Oid.Value -eq '2.5.29.17' })
+    if ($extensions.Count -ne 1) { throw 'Exactly one certificate SAN is required.' }
+    [byte[]]$bytes=$extensions[0].RawData
+    if ($bytes.Count -lt 2 -or $bytes.Count -gt 65536 -or $bytes[0] -ne 48) { throw 'Invalid certificate SAN.' }
+    $offset=1
+    $length=Read-LatchRdpDerLength $bytes ([ref]$offset) $bytes.Count
+    if ($offset+$length -ne $bytes.Count) { throw 'Invalid certificate SAN sequence.' }
+    $address=$null
+    $isIp=[Net.IPAddress]::TryParse($Name,[ref]$address)
+    $matched=$false
+    while ($offset -lt $bytes.Count) {
+        $tag=$bytes[$offset];$offset++
+        $length=Read-LatchRdpDerLength $bytes ([ref]$offset) $bytes.Count
+        if ($length -eq 0) { throw 'Empty certificate SAN.' }
+        [byte[]]$value=$bytes[$offset..($offset+$length-1)]
+        if ($isIp -and $tag -eq 135 -and $length -in @(4,16)) {
+            if ((New-Object Net.IPAddress -ArgumentList (,$value)).Equals($address)) { $matched=$true }
+        } elseif (-not $isIp -and $tag -eq 130) {
+            if ([Text.Encoding]::ASCII.GetString($value) -ieq $Name) { $matched=$true }
+        }
+        $offset+=$length
+    }
+    if (-not $matched) { throw 'RDP certificate SAN must match the endpoint DNS name or IP address.' }
+}
+
+function Get-LatchRdpReadiness {
+    param([string]$Name,[int]$ExpectedPort=0)
+    # Read-only and per request: RDP can change independently of bootstrap.
+    try {
+        $settings=Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server' -Name fDenyTSConnections -ErrorAction Stop
+        if ($settings.fDenyTSConnections -eq 1) { return @{ok=$false;error='rdp_disabled'} }
+        if ($null -eq $settings.fDenyTSConnections -or $settings.fDenyTSConnections -ne 0) { throw 'Invalid RDP enablement' }
+        if ((Get-Service TermService -ErrorAction Stop).Status -ne 'Running') { throw 'RDP service is not running' }
+        $listener=@(Get-CimInstance -Namespace root/cimv2/terminalservices -ClassName Win32_TSGeneralSetting -Filter "TerminalName='RDP-tcp'" -ErrorAction Stop)
+        if ($listener.Count -ne 1 -or $listener[0].UserAuthenticationRequired -ne 1 -or
+            $listener[0].SecurityLayer -ne 2 -or $listener[0].MinEncryptionLevel -lt 3) { throw 'Insecure RDP listener' }
+        $thumbprint=([string]$listener[0].SSLCertificateSHA1Hash).Replace(' ','')
+        if ($thumbprint -notmatch '^[A-Fa-f0-9]{40}$') { throw 'Missing RDP certificate binding' }
+        $certificate=Get-Item -LiteralPath ('Cert:\LocalMachine\My\'+$thumbprint) -ErrorAction Stop
+        Assert-LatchRuntimeRdpCertificateIdentity -Certificate $certificate -Name $Name
+        if (-not $certificate.HasPrivateKey -or $certificate.NotBefore -gt (Get-Date) -or
+            $certificate.NotAfter -le (Get-Date) -or
+            '1.3.6.1.5.5.7.3.1' -notin @($certificate.EnhancedKeyUsageList | ForEach-Object {$_.ObjectId}) -or
+            -not $certificate.Verify()) { throw 'Invalid RDP certificate' }
+        $port=Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server\WinStations\RDP-Tcp' -Name PortNumber -ErrorAction Stop
+        if ($null -eq $port.PortNumber -or $port.PortNumber -lt 1 -or $port.PortNumber -gt 65535 -or
+            ($ExpectedPort -ne 0 -and $port.PortNumber -ne $ExpectedPort)) { throw 'RDP listener port differs from managed forwarding' }
+        if (-not @(Get-NetTCPConnection -State Listen -LocalPort $port.PortNumber -ErrorAction Stop).Count) { throw 'No RDP listener' }
+        return @{ok=$true}
+    } catch { return @{ok=$false;error='rdp_misconfigured'} }
+}
+
 function Get-LatchRdpNow { return [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() }
 
 function ConvertFrom-LatchRdpRequest {
@@ -42,7 +112,8 @@ function Assert-LatchRdpRequest {
     param($Request)
     if (-not $Request.ContainsKey('operation') -or $Request['operation'] -isnot [string]) { throw 'Missing operation' }
     $operation = $Request['operation']
-    if ($operation -ceq 'sweep') { $fields=@('operation') }
+    if ($operation -ceq 'check_rdp') { $fields=@('operation','name','port') }
+    elseif ($operation -ceq 'sweep') { $fields=@('operation') }
     elseif ($operation -ceq 'ensure') { $fields=@('operation','grant_id','username','expires_at','password') }
     elseif ($operation -ceq 'release') { $fields=@('operation','grant_id','username','expires_at') }
     elseif ($operation -cin @('ensure_ssh','release_ssh')) { $fields=@('operation','grant_id','actor_id','username','expires_at') }
@@ -51,6 +122,11 @@ function Assert-LatchRdpRequest {
     else { throw 'Invalid operation' }
     if ($Request.Count -ne $fields.Count) { throw 'Invalid fields' }
     foreach ($field in $Request.Keys) { if ($fields -cnotcontains $field) { throw 'Invalid field' } }
+    if ($operation -ceq 'check_rdp') {
+        if ($Request['port'] -isnot [long] -or $Request['port'] -lt 0 -or $Request['port'] -gt 65535) { throw 'Invalid RDP port' }
+        if ($Request['name'] -isnot [string] -or $Request['name'] -cnotmatch '^(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9.:-]*[A-Za-z0-9])?$') { throw 'Invalid endpoint identity' }
+        return
+    }
     if ($operation -ceq 'sweep') { return }
     $id = [guid]::Empty
     if ($Request['grant_id'] -isnot [string] -or -not [guid]::TryParseExact($Request['grant_id'], 'D', [ref]$id) -or
@@ -585,6 +661,7 @@ function Invoke-LatchRdpAccountHelper {
             $request=ConvertFrom-LatchRdpRequest ([string]::new($buffer,0,$length))
         }
         Assert-LatchRdpRequest $request
+        if ($request['operation'] -ceq 'check_rdp') { return Get-LatchRdpReadiness -Name $request['name'] -ExpectedPort $request['port'] }
         Initialize-LatchRdpState
         $lockPath=Join-Path $script:LatchRdpStatePath '.lock'
         if (Test-Path -LiteralPath $lockPath) { Assert-LatchRdpNoReparse $lockPath;Assert-LatchRdpPrivateAcl $lockPath }

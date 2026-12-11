@@ -66,8 +66,11 @@ integration. Streaming operations are covered by the later report above;
 production recovery/retention remain unvalidated.
 
 The [2026-12-07 preconfigured Windows RDP report](reports/2026-12-07-preconfigured-windows-rdp.md)
-records the current bootstrap scope: RDP is externally configured and checked
-read-only; config-drive PFX delivery is removed. The full suite ran 474 tests,
+records the bootstrap scope at that date: RDP was externally configured and
+checked read-only during bootstrap; config-drive PFX delivery was removed.
+The current bootstrap no longer requires RDP readiness. RDP grant requests
+perform the local check and surface disabled or misconfigured RDP to the actor;
+this change does not establish new live acceptance. The full suite ran 474 tests,
 with 468 passed and six skipped; the separate PowerShell account fixture passed
 29 checks. Seven disposable OpenBao/OpenSSH/Warpgate/nginx integration tests also
 passed. Live Windows Server acceptance remains pending.
@@ -90,9 +93,11 @@ and remaining acceptance requirements. Real Windows first boot, CA-only SSH and 
 temporary SSH/RDP account cleanup/sweep, and the updated full Lima/Nova/Identity
 workflow are not yet live validated. Current Windows uses CA-only SSH and
 per-grant temporary RDP accounts; earlier fixed-password evidence does not validate
-this design. Optional OpenStack-managed Windows networking and bootstrap's
-read-only validation of preconfigured RDP also require real target acceptance.
-RDP listener, certificate and firewall provisioning are external prerequisites;
+this design. Optional OpenStack-managed Windows networking and runtime
+read-only RDP validation also require real target acceptance. Bootstrap must
+succeed with RDP disabled; the CLI must report failed RDP readiness on a grant
+request. RDP listener, certificate and firewall provisioning are required for
+RDP access, independently of bootstrap;
 config-drive PFX delivery is no longer supported.
 
 The following dated results describe earlier deployed versions. They establish

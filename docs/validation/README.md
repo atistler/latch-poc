@@ -121,8 +121,10 @@ for results and limits.
 The [vendor-data guide](../guides/vendor-data.md) documents the Windows launch-time
 user-data renderer and stock ConfigDriveService/elevated UserDataPlugin.
 CA-only SSH requires public CA trust; no fixed target password is preseeded.
-RDP service, NLA/TLS, certificate binding and firewall policy are preconfigured
-by the target operator; bootstrap validates local readiness read-only. API and
+Bootstrap must succeed with RDP disabled and must leave RDP settings unchanged.
+An RDP grant request must report disabled or misconfigured RDP to the actor;
+SSH access must remain usable. A successful RDP session requires an operator-configured
+service, NLA/TLS, certificate binding and firewall policy. API and
 CLI payloads contain public configuration only; no PFX delivery is supported.
 Windows uses config-drive user_data, including
 Nova-backed Ironic nodes without HTTP metadata; stock Windows does not consume

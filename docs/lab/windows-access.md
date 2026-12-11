@@ -79,11 +79,14 @@ metadata is needed. Standalone Ironic is outside this
 procedure. Stock Windows does not execute the API's `vendor_data2.json` envelope.
 
 Supply the SSH **public** CA in the trusted profile, gateway/management source
-CIDRs and target TLS identity. No account password is preseeded or stored in the
-OS API. RDP must already be enabled and correctly configured: running service,
+CIDRs. Trusted OS inventory supplies the endpoint identity for RDP admission.
+No account password is preseeded or stored in the
+OS API. Bootstrap succeeds whether RDP is enabled or disabled and leaves its
+settings unchanged. Before requesting RDP access, configure a running service,
 NLA/TLS listener, bound trusted certificate/private key, chain trust, service
-private-key permissions and source-restricted RDP firewall rules. Latch checks
-local RDP readiness without changing it. The renderer accepts no PFX/passphrase
+private-key permissions and source-restricted RDP firewall rules. RDP grant
+requests check local readiness through SSH and the CLI reports disabled or
+misconfigured RDP to the actor. The renderer accepts no PFX/passphrase
 inputs; user data contains public configuration only. A fixed image-ID map
 does not itself provide per-target certificate issuance or identity selection.
 
@@ -118,14 +121,13 @@ directory. From an elevated console or independently verified management path:
 $ca = Get-Content -LiteralPath C:\Provisioning\latch-user-ca.pub -Raw
 .\bootstrap.ps1 -SshCaPublicKey $ca `
   -GatewaySources 192.0.2.10 `
-  -ManagementSources 192.0.2.20 `
-  -RdpDnsName win-server.example.test `
-  -RdpCertificateThumbprint REPLACE_WITH_INSTALLED_CERT_THUMBPRINT
+  -ManagementSources 192.0.2.20
 ```
 
-Replace all examples with trusted values. The manual procedure assumes the
-current CA-issued certificate/private key is installed, with target chain trust
-and NETWORK SERVICE key access. The Cloudbase default administrator username
+Replace all examples with trusted values. RDP certificates and listener settings
+are not prerequisites for this bootstrap. For RDP access, separately install and
+bind a current trusted certificate/private key with service key access. The
+Cloudbase default administrator username
 must differ from `latch` and actor logins; bootstrap rejects unmanaged accounts.
 Optional `-AccountName latch_access` is a migration-only cleanup marker for an
 owned old standing SSH account; it creates no actor login.
@@ -139,16 +141,17 @@ explicit deny-RDP logon right; review local and domain policy for additional log
 entitlements. It installs the forced helper and minute SYSTEM sweep, configures
 CA-only SSH and scopes SSH firewall rules. Additional allow rules overlapping TCP
 22 fail validation and require review. RDP service, listener, certificate and
-firewall configuration are externally managed; bootstrap only validates local
-RDP prerequisites. Verify RDP reachability, private-key permissions, GPO and
+firewall configuration are externally managed; bootstrap does not require or
+validate RDP readiness. RDP grant requests validate local settings and report
+failures through the CLI. Verify RDP reachability, private-key permissions, GPO and
 upstream firewalls independently.
 
 Inspect a **fresh** `C:\ProgramData\Latch\bootstrap.json`, then rerun bootstrap
 with `-ValidateOnly` and the same parameters. User-data DONE alone is insufficient:
 ordinary exit-code-1 user data can be marked DONE and has no automatic retry
 guarantee. Verify SIDs/ownership, CA-only SSH, denied interactive management login,
-standard SSH/RDP restrictions, helper ACLs, scheduled sweep, certificate binding,
-services and effective firewall. Preserve ownership markers during repair.
+standard SSH/RDP restrictions, helper ACLs and scheduled sweep. Before RDP access,
+separately verify certificate binding, services and effective firewall. Preserve ownership markers during repair.
 
 ## Configure Latch
 

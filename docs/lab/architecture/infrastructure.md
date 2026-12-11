@@ -400,12 +400,15 @@ and elevated `UserDataPlugin` execute config-drive `user_data` directly, includi
 on Nova-backed Ironic nodes without HTTP metadata. No guest fetch bridge, custom
 plugin or image configuration change is required. Standalone Ironic is outside
 this runbook. The rendered wrapper invokes the
-same SSH/RDP bootstrap as console provisioning: temporary standard SSH actor leases,
-restricted management helper, minute SYSTEM sweep, NLA/TLS RDP, certificate
-binding and scoped firewall. No account password is preseeded. Optional trusted
-CLI PFX/passphrase/CA delivery embeds TLS private material in protected config-drive
-user data; alternatively preinstall the matching RDP certificate. API vendor data
-remains public configuration without private keys/passwords.
+same bootstrap as console provisioning: temporary standard actor-account leases,
+restricted management helper, minute SYSTEM sweep, CA-only SSH and scoped SSH
+firewall rules. No account password is preseeded. RDP may be enabled or disabled;
+bootstrap does not configure its service, listener, certificate or firewall.
+RDP grant requests validate local readiness through management SSH and report
+disabled or misconfigured RDP to the actor. The customer's management process
+owns RDP configuration and target/gateway certificate trust. Both API vendor data
+and CLI user data contain public configuration without PFX bundles, private keys,
+passphrases or account passwords.
 See the complete [Linux/Windows vendor-data contract](../../guides/vendor-data.md),
 including the server-create command and first-boot verification. Check a fresh
 `C:\ProgramData\Latch\bootstrap.json` and `-ValidateOnly`: Cloudbase-Init can

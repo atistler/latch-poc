@@ -60,8 +60,9 @@ profile files, rendered user data, Nova requests and config-drive delivery as
 provisioning trust boundaries; production network/authentication requirements
 remain part of [D001](../decisions/network-requirements.md). API vendor data
 and Windows CLI user data contain public configuration only: no account passwords,
-private keys, PFX bundles, passphrases or bearer tokens. RDP is already enabled
-and configured by the target operator; Latch validates it without changing it.
+private keys, PFX bundles, passphrases or bearer tokens. Bootstrap leaves RDP
+settings unchanged and succeeds with RDP disabled. Latch validates local RDP
+readiness when an actor requests an RDP grant.
 
 ## Nova and service configuration
 
@@ -175,11 +176,14 @@ Before launching:
 
 1. Copy [profiles.example.json](../../config/windows/profiles.example.json) to the
    operator-owned profile map. Set its image UUID, SSH **public** CA key,
-   gateway/management source CIDRs and actual RDP endpoint identity.
+   gateway/management source CIDRs. Configure the actual RDP endpoint identity
+   separately in trusted OS inventory if RDP will be offered.
    No fixed local-account password or `credential_file` is accepted. Bootstrap
    generates and discards internal passwords for the CA-only SSH accounts;
    those values are not used for authentication or delivered to actors.
-2. Enable and configure RDP outside Latch before bootstrap: a running
+2. If RDP access is required, enable and configure it through the target's normal
+   management process before requesting an RDP grant; this is optional for
+   bootstrap and SSH access. RDP access needs a running
    `TermService`, an RDP listener requiring NLA and TLS with high encryption,
    and firewall/routing policy permitting the regional gateways. Restrict target
    management access to Latch and explicitly approved management/break-glass systems.
@@ -188,9 +192,12 @@ Before launching:
    the actual gateway-to-target endpoint. A DNS host requires a DNS SAN; a DNAT
    FIP such as `100.64.10.121` requires that exact typed IP SAN. A textual IP DNS
    SAN is insufficient; there is no TLS-name override. Install target/gateway
-   chain trust independently and set the bound leaf's thumbprint in the profile.
-   Latch checks these local RDP prerequisites read-only; it does not issue,
-   import or bind certificates, configure RDP services or alter RDP firewall rules.
+   chain trust independently. Runtime checks inspect the certificate actually
+   bound to the listener and compare its SAN with the trusted inventory endpoint.
+   Latch checks local RDP readiness on RDP grant requests; bootstrap does not
+   require it. Disabled or misconfigured RDP is reported to the actor by the CLI.
+   Latch does not issue, import or bind certificates, configure RDP services or
+   alter RDP firewall rules.
    See [Microsoft's listener certificate guidance](https://learn.microsoft.com/en-us/troubleshoot/windows-server/remote/remote-desktop-listener-certificate-configurations).
 3. Verify `ConfigDriveService` can read the drive on the chosen VM/Ironic node
    and `UserDataPlugin` runs elevated. The Nova/Ironic deployment must attach
@@ -200,8 +207,8 @@ Before launching:
    turn an unverified first SSH connection into a trusted pin.
 
 Generate self-contained, public-only user data from the repository root, then
-launch. The Windows target must already satisfy the RDP prerequisites when
-bootstrap runs. Replace all placeholders and use the same image UUID in rendering
+launch. RDP may remain disabled while bootstrap prepares SSH and account
+management. Replace all placeholders and use the same image UUID in rendering
 and server creation:
 
 ```sh
@@ -247,8 +254,8 @@ removed `credential_file` reject:
 | `ssh_ca_public_key` | Required OpenSSH SSH user CA public key; never its private key. |
 | `gateway_sources` | Required explicit gateway IPs/CIDRs allowed through managed SSH policy; unrestricted sources reject. RDP firewall scope is configured externally. |
 | `management_sources` | Required nonempty IPs/CIDRs for restricted management SSH. These do not configure RDP access. |
-| `rdp_dns_name` | Historical field name for the actual RDP endpoint identity: DNS name or IP address. Certificate SAN must match its type; an IP endpoint requires a typed IP SAN. No gateway TLS-name override exists. |
-| `rdp_certificate_thumbprint` | Required thumbprint of the certificate already bound to the RDP listener; validated read-only. |
+| `rdp_dns_name` | Optional legacy profile field, validated only when supplied. It is not needed for bootstrap. RDP admission uses the actual endpoint from trusted OS inventory for certificate identity checks. |
+| `rdp_certificate_thumbprint` | Optional legacy profile field, validated only when supplied. Bootstrap does not require an RDP certificate; RDP admission checks the certificate actually bound to the listener. |
 
 Stock Cloudbase-Init executes the marked self-contained PowerShell from config-drive
 `user_data`. The payload embeds the shared [bootstrap](../../scripts/windows/bootstrap.ps1)
@@ -260,24 +267,25 @@ This is group-membership enforcement, not an explicit deny-RDP logon right;
 review local/GPO logon rights for additional entitlements. Bootstrap starts
 `sshd` and replaces the built-in SSH rule with scoped Latch SSH admission.
 Additional enabled inbound allow rules overlapping TCP 22 fail validation and
-require review. RDP readiness is checked before bootstrap changes and again at
-completion: enabled RDP, running service, NLA/TLS/high encryption, certificate
-binding, current certificate/key, Server Authentication EKU, endpoint SAN and
-local chain trust. Failure does not trigger an RDP repair. RDP firewall rules,
-service private-key permissions, GPO, gateway trust and end-to-end reachability
+require review. RDP readiness is checked only when RDP access is requested:
+enabled RDP, running service, NLA/TLS/high encryption, certificate binding,
+current certificate/key, Server Authentication EKU, endpoint SAN and local chain
+trust. Failure is reported to the actor and does not trigger an RDP repair.
+RDP firewall rules, service private-key permissions, GPO, gateway trust and end-to-end reachability
 require independent verification.
 
 The management helper is installed at
 `C:\ProgramData\Latch\WindowsAccess\accounts.ps1`, with protected lease state in
 `C:\ProgramData\Latch\RdpLeases` for RDP, with protected SSH actor-lease state
 managed by the same helper. A minute SYSTEM task sweeps expired managed SSH/RDP
-accounts. On an RDP grant it creates `lat_<16 UUIDhex>` with a random temporary
-password; on cleanup it logs off that account's Windows sessions and deletes it.
-SSH grants create standard actor-named accounts with certificate authentication,
-not these RDP accounts. Immutable actor ID owns the durable name mapping;
-overlapping SSH grants hold separate leases on that account, and final-lease
-cleanup deletes its login. API/gateway cleanup immediately attempts to remove admission and
-sessions, then target cleanup; failed work is retried. A target outage can delay
+accounts. SSH and RDP grants share the same temporary Identity-named standard
+local account, with independent transport leases. RDP admission checks local
+readiness before enabling the actor's RDP membership. Overlapping RDP grants
+share a temporary upstream password, which is never delivered to the actor.
+Immutable actor ID owns the durable name mapping. Final RDP-lease cleanup logs
+off the account's desktop sessions and removes RDP membership; final cleanup
+across both transports deletes the owned account. API/gateway cleanup immediately
+attempts to remove admission and sessions, then target cleanup; failed work is retried. A target outage can delay
 confirmed cleanup, so neither sweep nor retry interval is an absolute deadline.
 
 The payload writes a revision marker under `C:\ProgramData\Latch`. Invalid
@@ -310,7 +318,9 @@ and expected profile revision. A stale marker or user-data DONE status is not
 proof of success. Then run `bootstrap.ps1 -ValidateOnly` with the same non-secret
 parameters from a trusted elevated console. Verify owned account SIDs, the
 standard SSH account's group/RDP restrictions, CA-only SSH, forced helper,
-minute SYSTEM sweep, `sshd -t`, scoped firewall, certificate binding, NLA and TLS. Obtain the
+minute SYSTEM sweep, `sshd -t` and scoped SSH firewall. For RDP access, also verify
+certificate binding, NLA and TLS; a successful bootstrap does not certify RDP
+readiness. Obtain the
 SSH host key through a trusted console/image pipeline; do not trust an unauthenticated
 first connection. Run [Windows acceptance](../lab/windows-access.md) for real SSH
 and native RDP, overlapping grant accounts, revoke/expiry logoff and account

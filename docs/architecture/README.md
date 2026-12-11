@@ -110,8 +110,8 @@ flowchart TD
     Profiles["Trusted Windows profiles"] --> Vendor
     Profiles --> Render["Same shared Windows renderer: render-user-data.py"]
     Render --> Drive["Nova VM or Ironic node: config-drive user_data"]
-    Drive --> WinBoot["Stock Cloudbase-Init: self-contained SSH/RDP bootstrap"]
-    TLS["Trusted RDP certificate: preinstalled or optional protected PFX delivery"] --> Render
+    Drive --> WinBoot["Stock Cloudbase-Init: SSH and account-management bootstrap"]
+    TLS["Operator-managed RDP: NLA/TLS, listener and trusted certificate"] --> RDPCheck["RDP grant: read-only readiness check through management SSH"]
     Actor["Actor: human, application or automation"] --> API["Grant API: Identity + inventory policy"]
     API --> Intent["Persist grant intent and expiry"]
     Intent --> Linux["Linux: network path + restricted latch management SSH"]

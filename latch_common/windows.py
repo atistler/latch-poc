@@ -11,7 +11,7 @@ from uuid import UUID
 WINDOWS_VENDOR_HEADER = '#ps1_sysnative\n# latch-windows-vendor-data-v1\n'
 _FIELDS = {'account_name', 'ssh_ca_public_key', 'gateway_sources', 'management_sources',
            'rdp_dns_name', 'rdp_certificate_thumbprint'}
-_REQUIRED = _FIELDS - {'account_name'}
+_REQUIRED = {'ssh_ca_public_key', 'gateway_sources', 'management_sources'}
 
 
 def validate_profile(profile):
@@ -48,12 +48,12 @@ def validate_profile(profile):
                     raise ValueError()
             except (ValueError, TypeError, AttributeError):
                 raise ValueError('Windows profile firewall sources must be restricted IP addresses or CIDRs') from None
-    # Historical key; the identity must equal Warpgate's endpoint host (DNS or IP).
-    if not isinstance(profile['rdp_dns_name'], str) or not re.fullmatch(
-            r'(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?', profile['rdp_dns_name']):
+    # Deprecated compatibility fields; RDP readiness is checked at grant time.
+    if 'rdp_dns_name' in profile and (not isinstance(profile['rdp_dns_name'], str) or not re.fullmatch(
+            r'(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?', profile['rdp_dns_name'])):
         raise ValueError('Windows profile requires an RDP certificate endpoint DNS name or IP address')
-    if not isinstance(profile['rdp_certificate_thumbprint'], str) or not re.fullmatch(
-            r'[A-Fa-f0-9]{40}', profile['rdp_certificate_thumbprint']):
+    if 'rdp_certificate_thumbprint' in profile and (not isinstance(profile['rdp_certificate_thumbprint'], str) or not re.fullmatch(
+            r'[A-Fa-f0-9]{40}', profile['rdp_certificate_thumbprint'])):
         raise ValueError('Windows profile requires an installed RDP certificate thumbprint')
     return profile
 
@@ -74,9 +74,9 @@ def validate_windows_profiles(profiles):
 
 
 def render_windows(profile, revision):
-    """Render public-only SSH bootstrap that validates externally configured RDP.
+    """Render public-only SSH bootstrap independently of RDP configuration.
 
-    RDP listener setup, certificates, private keys and trust are prerequisites.
+    RDP listener, certificate and trust readiness is checked when RDP is requested.
     Local OS account passwords are generated on Windows and never delivered.
     """
     profile = validate_profile(profile)
@@ -107,8 +107,6 @@ try {
     $HelperScript = Expand-LatchScript '__HELPER__'
     $GatewaySources = @($profile.gateway_sources)
     $ManagementSources = @($profile.management_sources)
-    $RdpDnsName = [string]$profile.rdp_dns_name
-    $RdpCertificateThumbprint = [string]$profile.rdp_certificate_thumbprint
     $ValidateOnly = $false
     Invoke-LatchWindowsBootstrap | Out-Null
     $markerPath = Join-Path $env:ProgramData 'Latch\bootstrap.json'

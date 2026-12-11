@@ -185,6 +185,12 @@ r=urllib.request.Request('http://127.0.0.1:8320'+p['path'],method=p['method'],
 try:
  with urllib.request.urlopen(r,timeout=120) as response: print(response.read().decode())
 except urllib.error.HTTPError as error:
+ if error.code == 409:
+  try:
+   detail=json.loads(error.read(8192)).get('detail')
+   if detail in ('RDP is not enabled on the target server','RDP is not configured correctly on the target server'):
+    print(json.dumps({'rdp_readiness':detail}))
+  except (ValueError,AttributeError,TypeError): pass
  print('Linux target adapter HTTP '+str(error.code),file=sys.stderr);sys.exit(1)
 '''
     try:
@@ -198,6 +204,14 @@ except urllib.error.HTTPError as error:
     except subprocess.CalledProcessError as error:
         status = re.search(r'Linux target adapter HTTP ([0-9]{3})', error.stderr or '')
         if status:
+            if status.group(1) == '409':
+                try:
+                    detail = json.loads(error.stdout or '{}').get('rdp_readiness')
+                    if detail in ('RDP is not enabled on the target server',
+                                  'RDP is not configured correctly on the target server'):
+                        raise APIRequestError(detail, 409) from None
+                except (ValueError, AttributeError, TypeError):
+                    pass
             raise APIRequestError('Linux target adapter request failed: HTTP ' + status.group(1), int(status.group(1))) from None
         raise RuntimeError('Could not contact the Linux target adapter; check latch-lab status') from None
     return json.loads(result.stdout)

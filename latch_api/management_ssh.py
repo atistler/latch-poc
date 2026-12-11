@@ -69,6 +69,10 @@ class GatewayAccountManager:
     def _management_target(self, target):
         return target
 
+    def _helper_rejection(self, operation, response):
+        """Map a structured rejection to a safe, locally defined error, if known."""
+        return None
+
     def _admission_name(self, target):
         """Keep resource names stable so interrupted admissions are recoverable.
 
@@ -97,6 +101,7 @@ class GatewayAccountManager:
         values = asdict(target) if is_dataclass(target) else vars(target).copy()
         values['username'] = 'latch'
         with self.lock:
+            rejection = None
             try:
                 # Stable management names make interrupted admissions
                 # discoverable and removable on the next retry.
@@ -111,7 +116,11 @@ class GatewayAccountManager:
                              name + ':' + name + '@' + self.connection['host']]
                 result = self.runner(arguments, input=json.dumps(dict(lease, operation=operation)),
                                      capture_output=True, text=True, timeout=self.operation_timeout, check=False)
-                if result.returncode or not json.loads(result.stdout).get('ok'):
+                if result.returncode:
+                    raise ValueError('Account helper did not acknowledge operation')
+                response = json.loads(result.stdout)
+                rejection = self._helper_rejection(operation, response)
+                if response.get('ok') is not True and rejection is None:
                     raise ValueError('Account helper did not acknowledge operation')
             except Exception:
                 raise AccessError(self.platform + ' account operation failed') from None
@@ -120,3 +129,5 @@ class GatewayAccountManager:
                     self.gateway.cleanup(name)
                 except Exception:
                     raise AccessError(self.platform + ' management admission cleanup failed') from None
+            if rejection is not None:
+                raise rejection
