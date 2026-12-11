@@ -12,9 +12,8 @@ records a deployed local target, `win-server-2025`, with real Identity-backed,
 recorded SSH through the gateway. It includes local VM lifecycle commands and
 the exact-IP OpenSSH compatibility workaround. The
 [RDP account report](../validation/reports/2026-12-10-windows-rdp-accounts.md)
-records deployed shared Identity-named SSH/RDP accounts and native RDP
-authentication as `adam2444`. A usable desktop and full native RDP acceptance
-remain pending.
+records a usable native RDP desktop as `adam2444` and concurrent SSH with the
+same SID. The full lifecycle matrix and RDP recording playback remain unverified.
 
 ## Prepare a Windows Server image
 
@@ -61,7 +60,7 @@ Sysprep option; unattended initialization without a license step is not verified
 
 On Apple Silicon, an x64 guest requires QEMU software emulation (TCG), not ARM
 hardware acceleration. The local x64 target has booted successfully under TCG;
-commands are slow and usable native RDP desktop performance remains unverified.
+commands and new-profile setup remain slow despite a verified usable RDP desktop.
 Budget memory for both Windows and the running lab, plus disk space
 for build, Glance and Nova copies. A suitable x64 host avoids this emulation
 constraint; a native RDP client is still required for acceptance.
@@ -87,6 +86,24 @@ private-key permissions and source-restricted RDP firewall rules. Latch checks
 local RDP readiness without changing it. The renderer accepts no PFX/passphrase
 inputs; user data contains public configuration only. A fixed image-ID map
 does not itself provide per-target certificate issuance or identity selection.
+
+Prepare first-login desktop policy independently of Latch bootstrap. The local
+Server 2025 target displayed diagnostic-data privacy setup for a new actor;
+selecting **Required only**, then **Accept**, allowed desktop use. For ephemeral
+actor profiles, an operator can configure Microsoft's
+[`DisablePrivacyExperience` policy](https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-privacy#disableprivacyexperience)
+from an elevated trusted console:
+
+```powershell
+New-Item -Path HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE -Force | Out-Null
+New-ItemProperty -Path HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE `
+  -Name DisablePrivacyExperience -PropertyType DWord -Value 1 -Force
+```
+
+This suppresses privacy setup for new accounts; it does not select diagnostic
+data policy. Review image/domain policy and verify a fresh profile. The local
+setting was applied after desktop acceptance; fresh-profile behavior with it
+remains unverified. Latch bootstrap does not change this desktop policy.
 
 For the deployed Windows OpenSSH version, use exact IPs for gateway and
 management sources: CIDR entries in `AllowUsers` failed real authentication.

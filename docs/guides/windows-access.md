@@ -9,7 +9,8 @@ integration and browser RDP are outside the current scope.
 
 The implementation includes a Windows Server acceptance configuration and
 harness. Lab Windows first boot, SSH and native RDP authentication are verified;
-a usable RDP desktop and the full lifecycle matrix remain pending. See
+a usable native RDP desktop and concurrent SSH with the same account SID are
+verified; the full lifecycle matrix and RDP recording playback remain pending. See
 [validation status](../validation/status.md). Target provisioning uses
 [config-drive user data](vendor-data.md#windows-guest-contract), including for
 Nova-backed Ironic nodes without HTTP metadata. See the

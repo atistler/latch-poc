@@ -6,6 +6,8 @@ and concurrent SSH with the same account SID. Gateway expiry closed both observe
 RDP sessions within a quarter second; all grants completed cleanup with no retained
 credential files. The full Windows lifecycle matrix and RDP recording playback
 remain unverified. The report separates this acceptance from earlier failed runs.
+The isolated Windows branch ran 479 Python tests (473 passed, six skipped) and
+36 passing PowerShell account checks.
 
 The [Windows SSH deployment report](reports/2026-12-09-windows-ssh.md) records
 Windows Server 2025 first boot, CA-only SSH through pinned gateway/target keys,
