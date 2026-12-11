@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Apply the lab's native RDP policy to an existing Warpgate configuration.
 
-0.30.2 schema: warpgate-common/src/config/mod.rs RdpConfig. There is no
+0.31.1 schema: warpgate-common/src/config/mod.rs RdpConfig. There is no
 browser-desktop disable setting; the adjacent HTTPS filter denies those routes.
 """
 import os
@@ -25,6 +25,9 @@ def configure(path, runtime_directory=None):
     http['listen'] = '127.0.0.1:18888'
     config['rdp'] = {**config.get('rdp', {}), 'enable': True, 'listen': '0.0.0.0:3389',
                      'certificate': certificate, 'key': key}
+    if os.environ.get('LATCH_KUBERNETES_ENABLE') == 'true':
+        config['kubernetes'] = {**config.get('kubernetes', {}), 'enable': True,
+            'listen': '0.0.0.0:8443', 'certificate': certificate, 'key': key}
     descriptor, temporary = tempfile.mkstemp(prefix='.warpgate.', dir=path.parent)
     try:
         with os.fdopen(descriptor, 'w') as stream:

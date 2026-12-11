@@ -20,6 +20,7 @@ import lima_backend as lima
 import warpgate
 import device_integration
 import server_integration
+import kubernetes_client
 import network_integration
 import rdp
 
@@ -275,6 +276,13 @@ def connect(interactive=True, remote_command=None, grant_id=None):
         if not grant_id:
             raise RuntimeError('connect requires --grant GRANT_UUID; issue a grant with latch grant --target TARGET_ID first')
         grant = grant_request(grant_id)
+        if grant['transport'] == 'kubernetes':
+            if remote_command is not None or not interactive:
+                raise RuntimeError('Kubernetes access uses kubeconfig and kubectl')
+            path = kubeconfig(grant_id, grant)
+            print('Kubeconfig written to ' + str(path))
+            print('Use kubectl --kubeconfig with this file for the approved namespace.')
+            return path
         if grant['transport'] == 'rdp':
             if grant['target_type'] != 'windows' or grant['state'] != 'active':
                 raise RuntimeError('Grant is not active for Windows RDP')
@@ -411,7 +419,7 @@ def target_adapter(target_id, transport='ssh'):
     if transport not in target.get('transports', {target.get('transport', 'ssh'): {}}):
         raise RuntimeError('Target does not support the requested transport')
     if original != inventory:
-        if target_type in ('linux', 'windows'):
+        if target_type in ('linux', 'windows', 'kubernetes'):
             server_integration._write(path, json.dumps(inventory, indent=2) + '\n')
         else:
             device_integration._write_inventory(path, inventory)
@@ -432,11 +440,11 @@ def grant_routes(grant_id=None, target_type=None):
         if not isinstance(routes, dict):
             raise RuntimeError('Invalid grant route registry')
         for key, value in routes.items():
-            if str(UUID(key)) != key or value not in ('linux', 'windows', 'network_device'):
+            if str(UUID(key)) != key or value not in ('linux', 'windows', 'network_device', 'kubernetes'):
                 raise RuntimeError('Invalid grant route registry')
         if target_type is not None:
             grant_id = str(UUID(grant_id))
-            if target_type not in ('linux', 'windows', 'network_device'):
+            if target_type not in ('linux', 'windows', 'network_device', 'kubernetes'):
                 raise RuntimeError('Invalid grant target type')
             if grant_id in routes and routes[grant_id] != target_type:
                 raise RuntimeError('Ambiguous grant UUID conflicts with the recorded service route')
@@ -450,7 +458,7 @@ def grant_routes(grant_id=None, target_type=None):
 def grant_request(grant_id, method='GET'):
     """Route known grants; discover older grants only when both services answer."""
     grant_id = str(UUID(grant_id))
-    services = {'linux': server_integration, 'windows': server_integration,
+    services = {'linux': server_integration, 'windows': server_integration, 'kubernetes': server_integration,
                 'network_device': device_integration}
     path = '/v1/grants/' + grant_id
     target_type = grant_routes().get(grant_id)
@@ -476,6 +484,16 @@ def grant_request(grant_id, method='GET'):
     return services[target_type].request(settings(), method, path)
 
 
+def kubeconfig(grant_id, grant=None):
+    grant = grant if grant is not None else grant_request(grant_id)
+    if grant['target_type'] != 'kubernetes' or grant['state'] != 'active':
+        kubernetes_client.remove_credentials(STATE, grant_id)
+        raise RuntimeError('Kubeconfig requires an active Kubernetes grant')
+    credentials = server_integration.request(settings(), 'GET',
+        '/v1/grants/' + str(UUID(grant_id)) + '/credentials')
+    return kubernetes_client.write_kubeconfig(STATE, grant, credentials)
+
+
 def main(argv=None):
     # Retired command names are recognized only to give an actionable error.
     # Their parser and dispatcher belong exclusively to lab_cli.
@@ -491,17 +509,17 @@ def main(argv=None):
 
     parser = argparse.ArgumentParser(prog='latch', description=__doc__, allow_abbrev=False)
     parser.add_argument('command', type=access_command,
-                        choices=['grant', 'grant-status', 'revoke', 'connect', 'sessions'],
+                        choices=['grant', 'grant-status', 'revoke', 'connect', 'sessions', 'kubeconfig'],
                         help='Request access, inspect or revoke a grant, connect, or list sessions')
     parser.add_argument('--target', help='Operator-approved target inventory ID')
-    parser.add_argument('--transport', choices=['ssh', 'rdp'], help='Connection transport (default: ssh)')
+    parser.add_argument('--transport', choices=['ssh', 'rdp', 'kubernetes'], help='Connection transport (default: ssh)')
     parser.add_argument('--access-role', choices=['standard', 'readonly', 'operator', 'admin'],
-                        help='Linux standard/admin (default: standard); device readonly/operator/admin (default: readonly)')
+                        help='Linux standard/admin (default: standard); device or Kubernetes readonly/operator/admin (default: readonly)')
     parser.add_argument('--ttl', type=int, default=300)
     parser.add_argument('--grant', help='Existing grant UUID')
     args = parser.parse_args(argv)
     command = args.command
-    if command in ('grant', 'grant-status', 'revoke', 'connect'):
+    if command in ('grant', 'grant-status', 'revoke', 'connect', 'kubeconfig'):
         if command == 'grant':
             if not args.target:
                 parser.error('grant requires --target TARGET_ID')
@@ -525,12 +543,15 @@ def main(argv=None):
         if command == 'grant':
             transport = args.transport or 'ssh'
             target_type = target_adapter(args.target, transport)
-            if target_type in ('linux', 'windows'):
+            if target_type in ('linux', 'windows', 'kubernetes'):
                 if target_type == 'linux' and args.access_role not in (None, 'standard', 'admin'):
                     parser.error('Linux --access-role must be standard or admin')
                 if target_type == 'windows' and args.access_role is not None:
                     parser.error('Windows grants use temporary standard local accounts and do not accept --access-role')
-                role = (args.access_role or 'standard') if target_type == 'linux' else None
+                if target_type == 'kubernetes' and args.access_role == 'standard':
+                    parser.error('Kubernetes --access-role must be readonly, operator or admin')
+                role = ((args.access_role or 'standard') if target_type == 'linux' else
+                        (args.access_role or 'readonly') if target_type == 'kubernetes' else None)
                 result = server_integration.issue(STATE, settings(), args.target, args.ttl,
                                                   transport=transport, access_role=role)
             else:
@@ -541,8 +562,11 @@ def main(argv=None):
                            'public_key': (STATE / 'gateway_ed25519.pub').read_text().strip()}
                 result = device_integration.request(settings(), 'POST', '/v1/grants', payload)
             grant_routes(result['grant_id'], target_type)
-            if target_type in ('linux', 'windows'):
+            if target_type in ('linux', 'windows', 'kubernetes'):
                 server_integration.remember(STATE, result)
+        elif command == 'kubeconfig':
+            print(kubeconfig(args.grant))
+            return
         elif command == 'connect':
             connect(grant_id=args.grant)
             return
@@ -550,6 +574,8 @@ def main(argv=None):
             result = grant_request(args.grant, 'DELETE' if command == 'revoke' else 'GET')
             if result.get('state') == 'revoked':
                 rdp.remove_credentials(STATE, args.grant)
+            if result.get('state') != 'active':
+                kubernetes_client.remove_credentials(STATE, args.grant)
         print(json.dumps(result, indent=2))
     elif command == 'sessions':
         path = '/sessions?limit=100' if backend() == 'lima' else '/sessions?username=latch&limit=100'

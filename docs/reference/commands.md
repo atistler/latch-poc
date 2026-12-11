@@ -1,6 +1,6 @@
 # Command reference
 
-Use `latch --help` to see the five access commands. The separate `latch-lab`
+Use `latch --help` to see the access commands. The separate `latch-lab`
 tool manages the local environment; [local lab commands](../lab/commands.md) cover installation, lifecycle,
 service maintenance and verification. See the [definitions](../definitions/README.md)
 for actor, target, transport, grant, session and subordinate account.
@@ -35,6 +35,7 @@ connecting. See [authentication](api.md#actor-authentication).
 | Request a target grant | `latch grant --target TARGET_ID --transport ssh --ttl 300` |
 | Inspect a grant | `latch grant-status --grant GRANT_UUID` |
 | Open a target session | `latch connect --grant GRANT_UUID` |
+| Export Kubernetes gateway credentials | `latch kubeconfig --grant GRANT_UUID` |
 | Revoke a grant | `latch revoke --grant GRANT_UUID` |
 | List gateway sessions | `latch sessions` |
 
@@ -52,10 +53,10 @@ selects the adapter.
 | Option | Applies to | Behavior |
 | --- | --- | --- |
 | `--target TARGET_ID` | `grant` | Required; selects an authorized target from trusted inventory. |
-| `--transport ssh\|rdp` | `grant` | Defaults to `ssh`; `rdp` requires a Windows target advertising it. |
+| `--transport ssh\|rdp\|kubernetes` | `grant` | Defaults to `ssh`; target inventory must advertise the requested transport. |
 | `--ttl SECONDS` | `grant` | Lifetime from 1 to 300 seconds; default 300. Connecting does not renew it. |
-| `--access-role ROLE` | `grant` | Linux: `standard` (default) or `admin`. Device: `readonly` (default), `operator`, `admin`. Omit for Windows. |
-| `--grant GRANT_UUID` | `grant-status`, `connect`, `revoke` | Selects an existing grant owned by the authenticated actor. |
+| `--access-role ROLE` | `grant` | Linux: `standard` (default) or `admin`. Device/Kubernetes: `readonly` (default), `operator`, `admin`. Omit for Windows. |
+| `--grant GRANT_UUID` | `grant-status`, `connect`, `kubeconfig`, `revoke` | Selects an existing grant owned by the authenticated actor. |
 
 Replace `TARGET_ID` and `GRANT_UUID` with actual identifiers. Target IDs need not
 equal infrastructure resource UUIDs. Grant issuance prints JSON containing
@@ -110,6 +111,20 @@ password. It launches an available client or leaves files for manual use. SSH
 command/TTY options are rejected for RDP. A missing native client leaves the grant
 active until revoke/expiry. Confirm revocation to remove the local credential
 file. See [Windows setup](../guides/windows-access.md) for TLS trust and limitations.
+
+## Kubernetes access
+
+```sh
+latch grant --target TARGET_ID --transport kubernetes --access-role readonly --ttl 300
+latch kubeconfig --grant GRANT_UUID
+kubectl --kubeconfig /absolute/path/printed/by/latch.json get pods
+latch revoke --grant GRANT_UUID
+```
+
+`kubeconfig` prints the path of a private file containing a grant-scoped gateway
+token. `connect` also prepares this file. The
+[Kubernetes guide](../guides/kubernetes-access.md) covers inventory-approved
+namespace/role mappings, the test credential provider, gateway setup and limits.
 
 ## Network-device access
 

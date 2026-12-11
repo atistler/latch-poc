@@ -7,18 +7,70 @@ RDP sessions within a quarter second; all grants completed cleanup with no retai
 credential files. The full Windows lifecycle matrix and RDP recording playback
 remain unverified. The report separates this acceptance from earlier failed runs.
 The isolated Windows branch ran 479 Python tests (473 passed, six skipped) and
-36 passing PowerShell account checks.
+36 passing PowerShell account checks. After merging `main` on December 11, the
+combined branch passed 503 of 509 Python tests (six skipped) and all 36 PowerShell
+checks; this regression run did not repeat live desktop acceptance.
+
+The [Kubernetes browser replay report](reports/2026-12-10-kubernetes-replay.md)
+records 61 passing Playwright/Chrome checks against four retained TTY exec/attach
+recordings after revoke/expiry. Normal playback, ordered terminal dimensions,
+forward/backward seeking, pause and viewport resize passed. Session pages retain
+per-grant usernames and workload metadata; Latch grant evidence maps those
+usernames to the synthetic actor. This does not validate a friendly actor name
+in the replay UI, production Identity, audit retention or other browsers.
+
+The [Kubernetes TTY report](reports/2026-12-09-kubernetes-tty.md) records 92 passing
+live checks for interactive exec and attach through Latch grants: remote terminal
+allocation, three terminal sizes, Ctrl-C recovery, persisted input/output and
+resize events, RBAC denials, independent cluster audit, active expiry/revocation
+and surviving control grants. The attached pod stayed healthy without restart.
+This extends the non-TTY streaming acceptance below; production
+networking, Identity and HA remain outside this fixture.
 
 The [Windows SSH deployment report](reports/2026-12-09-windows-ssh.md) records
-Windows Server 2025 first boot, CA-only SSH through pinned gateway/target keys,
-a temporary standard actor, replayable SSH recording and completed grant cleanup.
-This and the later RDP report supersede the older Identity-token and local Windows
-connectivity limitations below. Cloud-image/config-drive deployment and the full
-Windows lifecycle matrix remain pending.
+real internal Identity authentication, Windows Server 2025 x64 first boot,
+CA-only SSH through pinned gateway/target keys, a temporary standard actor,
+replayable recording and completed grant cleanup. This supersedes the earlier
+Identity-token and Windows-SSH pending statements below for this local target.
+Usable native RDP and shared SSH/RDP identity are covered by the report above.
+Cloud-image/config-drive deployment and the full Windows lifecycle matrix remain
+pending.
 
-The [preconfigured Windows RDP report](reports/2026-12-07-preconfigured-windows-rdp.md)
-records the bootstrap contract: RDP is externally configured and checked read-only;
-config-drive PFX delivery is removed. See the newer desktop report for live results.
+The [Kubernetes streaming report](reports/2026-12-09-kubernetes-streaming.md)
+records 71 passing live checks for native kubectl exec, attach and port-forward
+through Latch-managed grants and Warpgate 0.31.1. Readonly RBAC denials, operator
+streams, persisted audit attribution, terminal output recording, expiry and
+explicit revocation passed. Active forwarded TCP connections closed, cached
+credentials failed, and other grants' streams survived. Port-forward payloads
+are not recorded. This used WebSocket streams without a TTY in an isolated k3s
+worker fixture; production networking, Identity, HA and recording retention
+remain outside that acceptance.
+
+The [Kubernetes grant report](reports/2026-12-09-kubernetes-grants.md) records
+25 passing real-cluster API/CLI checks: per-grant namespace RBAC, private native
+kubectl configuration, upstream token replacement, expiry, active-watch revoke,
+overlapping grants, durable restart/retry and recording attribution. This uses
+synthetic Identity actors and a test-only controller/provider. Cloud Environments,
+production controller bootstrap and HA remain deferred
+or unvalidated. This supersedes the earlier API/CLI integration limitation below.
+The accompanying unit suite ran 498 tests: 492 passed and six skipped.
+
+The [2026-12-08 Warpgate/Kubernetes report](reports/2026-12-08-warpgate-kubernetes-poc.md)
+records the upgrade to Warpgate 0.31.1 and 26 passing checks against a real API-only
+k3s cluster: per-user RBAC, recorded requests, cluster audit attribution, cached
+credential denial and automatic watch termination on revoke/expiry. The disposable
+0.30.2-to-0.31.1 database migration and seven existing gateway integration tests
+passed. The unit suite ran 474 tests, with 468 passed and six skipped. This is an
+isolated target POC; its original scope excludes the subsequent Latch grant
+integration. Streaming operations are covered by the later report above;
+production recovery/retention remain unvalidated.
+
+The [2026-12-07 preconfigured Windows RDP report](reports/2026-12-07-preconfigured-windows-rdp.md)
+records the current bootstrap scope: RDP is externally configured and checked
+read-only; config-drive PFX delivery is removed. The full suite ran 474 tests,
+with 468 passed and six skipped; the separate PowerShell account fixture passed
+29 checks. Seven disposable OpenBao/OpenSSH/Warpgate/nginx integration tests also
+passed. Live Windows Server acceptance remains pending.
 
 The [2026-12-05 CLI and live-acceptance report](reports/2026-12-05-cli-and-live-acceptance.md)
 records the earlier CLI/live checks: the `latch`/`latch-lab` split was built, installed and

@@ -20,6 +20,7 @@ pending. The lab also exercises network-device SSH access.
 | Configure a Windows Server target and test SSH/native RDP | [Windows acceptance](windows-access.md) |
 | Understand device services, inventory and credential leases | [Device credential lifecycle](device-access.md) |
 | Build and use the routed network-device target | [Network-device lab](network-device-lab.md) |
+| Validate Kubernetes RBAC, recordings and revocation | [Kubernetes target POC](kubernetes-target-poc.md) |
 | Stop, resume, back up or recover services | [Operations and recovery](operations.md) |
 | Diagnose failures and inspect config-drive data | [Troubleshooting](troubleshooting.md) |
 | Replace a VM after vendor-data changes | [Vendor-data cutover](vendor-data-cutover.md) |

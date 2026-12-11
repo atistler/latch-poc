@@ -5,7 +5,6 @@ import sqlite3
 import unittest
 from unittest.mock import Mock
 
-from latch_api.identity import Actor
 from latch_api.network_access import DirectNetwork, NetworkAccess, NetworkPath, NeutronDnat
 from latch_api.server_access import LinuxTarget, OpenStackLinuxTarget
 from tests import test_server_access as linux_fixtures
@@ -162,7 +161,7 @@ class WindowsNetworkStrategies(unittest.TestCase):
         target = replace(self.target, network=None, network_strategy='direct')
         self.assertEqual(target.network_path('ssh').strategy, 'direct')
         self.access = self.coordinator({'win-server': target})
-        grant = self.access.issue(Actor('alice', 'Alice'), 'win-server', transport='rdp')
+        grant = self.access.issue(self.actor, 'win-server', transport='rdp')
         self.access.revoke('alice', grant['grant_id'])
         self.assertEqual(self.network.mock_calls, [])
 

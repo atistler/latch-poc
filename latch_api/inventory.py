@@ -23,6 +23,14 @@ def migrate_inventory(configuration, target_type):
                         raise ValueError('Conflicting ' + old + ' and ' + new + ' for target ' + target_id)
                     target[new] = value
             target.setdefault('target_type', target_type)
+            if target_type == 'linux' and target['target_type'] == 'kubernetes':
+                target.setdefault('transport', 'kubernetes')
+                if target['transport'] != 'kubernetes':
+                    raise ValueError('Unsupported Kubernetes transport')
+                if target_id in targets and targets[target_id] != target:
+                    raise ValueError('Conflicting definitions for target ' + target_id)
+                targets[target_id] = target
+                continue
             if target_type == 'linux' and target['target_type'] == 'windows':
                 if 'transport' in target:
                     raise ValueError('Windows targets declare transports, not a single transport')

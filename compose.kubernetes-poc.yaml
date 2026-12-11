@@ -1,0 +1,86 @@
+name: latch-kubernetes-poc
+services:
+  cluster:
+    image: rancher/k3s:v1.37.3-k3s1@sha256:80bfd663457d6bab8f12c97a6023bd681ceca2a3e9de8279e995665a33a2b956
+    # API-only cluster: no workload nodes, CNI, or host-published API port.
+    command:
+      - server
+      - --disable-agent
+      - --disable=traefik,servicelb,metrics-server,local-storage
+      - --flannel-backend=none
+      - --disable-network-policy
+      - --tls-san=cluster
+      - --node-ip=172.30.240.2
+      - --kube-apiserver-arg=audit-policy-file=/poc/audit-policy.yaml
+      - --kube-apiserver-arg=audit-log-path=/audit/events.ndjson
+      - --kube-apiserver-arg=audit-log-maxsize=10
+      - --kube-apiserver-arg=audit-log-maxbackup=2
+    volumes:
+      - cluster-data:/var/lib/rancher/k3s
+      - ./containers/kubernetes-audit-policy.yaml:/poc/audit-policy.yaml:ro
+      - ./.state/kubernetes-poc/audit:/audit
+    networks:
+      backend:
+        ipv4_address: 172.30.240.2
+  gateway:
+    image: latch-warpgate-kubernetes-poc:0.31.1
+    build:
+      context: .
+      dockerfile: containers/Dockerfile.warpgate
+    entrypoint: [bash, /poc-source/containers/kubernetes-poc-gateway.sh]
+    environment:
+      WARPGATE_PEER_ADDRESS: gateway:8888
+    ports:
+      - 127.0.0.1:9240:8888
+      - 127.0.0.1:9241:8443
+    volumes:
+      - ./containers/kubernetes-poc-gateway.sh:/poc-source/containers/kubernetes-poc-gateway.sh:ro
+      - ./.state/kubernetes-poc/warpgate:/config
+      - ./.state/kubernetes-poc/cluster-ca.crt:/usr/local/share/ca-certificates/poc-cluster.crt:ro
+      - gateway-data:/data
+    networks:
+      frontend:
+        aliases: [warpgate.local]
+      backend: {}
+  worker:
+    profiles: [streaming]
+    image: rancher/k3s:v1.37.3-k3s1@sha256:80bfd663457d6bab8f12c97a6023bd681ceca2a3e9de8279e995665a33a2b956
+    # Only the disposable Linux VM runs this privileged workload node.
+    privileged: true
+    command:
+      - agent
+      - --server=https://cluster:6443
+      - --token-file=/cluster/server/token
+      - --node-name=streaming-worker
+      - --node-ip=172.30.240.10
+      - --pause-image=latch-kubernetes-poc-pause:latest
+    volumes:
+      - cluster-data:/cluster:ro
+      - worker-data:/var/lib/rancher/k3s
+      - worker-identity:/etc/rancher/node
+    networks:
+      backend:
+        ipv4_address: 172.30.240.10
+  acceptance:
+    profiles: [validation]
+    build:
+      context: .
+      dockerfile: containers/Dockerfile.server-api
+    entrypoint: [python, /workspace/scripts/kubernetes_grant_poc.py, --inside]
+    working_dir: /workspace
+    volumes:
+      - .:/workspace:ro
+      - ./.state/kubernetes-poc/grants:/evidence
+    networks: [frontend, backend]
+volumes:
+  cluster-data:
+  gateway-data:
+  worker-data:
+  worker-identity:
+networks:
+  frontend: {}
+  backend:
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.30.240.0/24

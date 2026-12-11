@@ -15,7 +15,7 @@ import cli as commands
 import lab_cli as lab_commands
 
 
-ACCESS_COMMANDS = ('grant', 'grant-status', 'revoke', 'connect', 'sessions')
+ACCESS_COMMANDS = ('grant', 'grant-status', 'revoke', 'connect', 'sessions', 'kubeconfig')
 LAB_COMMANDS = ('up', 'install', 'provision', 'status', 'logs', 'host-shell',
                 'certificate', 'verify', 'down', 'doctor', 'network-up',
                 'network-verify', 'network-down')

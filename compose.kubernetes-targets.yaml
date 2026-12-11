@@ -1,0 +1,14 @@
+# Optional test-provider overlay; use after configuring the trusted inventory.
+# The mounted credential file must be owned by the API's uid 10001, mode 0600.
+# Cluster routes must already exist from the API controller and Warpgate.
+services:
+  server-api:
+    volumes:
+      - ./.state/vm/kubernetes:/kubernetes-fixture:ro
+  warpgate:
+    environment:
+      LATCH_KUBERNETES_ENABLE: 'true'
+    ports:
+      - '127.0.0.1:${LAB_GATEWAY_KUBERNETES_PORT:-9204}:8443'
+    volumes:
+      - ./.state/vm/kubernetes/ca:/usr/local/share/ca-certificates/latch-kubernetes:ro

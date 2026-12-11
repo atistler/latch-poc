@@ -1,7 +1,8 @@
 # Latch
 
 Latch is a privileged access management (PAM) proof of concept for Linux and
-Windows operating systems and network devices, using SSH and native RDP.
+Windows operating systems, network devices and Kubernetes targets, using SSH,
+native RDP and the Kubernetes API.
 **Zero standing permissions is a primary goal:** actors should receive access
 only for the lifetime of an authorized grant, with admission, sessions and
 temporary accounts removed when access ends.
@@ -29,3 +30,8 @@ Start with the [documentation](docs/README.md), [definitions](docs/definitions/R
 [architecture](docs/architecture/README.md) or [local lab setup](docs/lab/getting-started.md).
 See [validation status](docs/validation/status.md) for verified behavior and open
 acceptance checks, and [production planning](docs/production/README.md) for deployment work.
+
+Kubernetes API/CLI grants, credential rotation, recording, expiry and revocation
+have [isolated live acceptance](docs/validation/reports/2026-12-09-kubernetes-grants.md).
+See [Kubernetes setup](docs/guides/kubernetes-access.md); Cloud Environments
+support remains deferred.

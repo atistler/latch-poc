@@ -182,6 +182,11 @@ See the [definitions](../definitions/README.md).
 
 ## OS management and Windows target trust
 
+Kubernetes targets also use the shared server API inventory, with
+`target_type: kubernetes`, `transport: kubernetes`, approved namespace/role
+references and a separate provider configuration. See the complete
+[Kubernetes configuration and credential-provider guide](../guides/kubernetes-access.md).
+
 Linux temporary-account inventory also needs `management_gateway` with `host`,
 `port` and a trusted `host_public_key`, reachable from `server-api`. The lab uses
 `warpgate:2222`. The API persists its management SSH key under

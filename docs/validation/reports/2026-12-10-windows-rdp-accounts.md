@@ -47,7 +47,7 @@ Prepared `.rdp` files disable viewer CredSSP and retain certificate verification
 No certificate-verification bypass was added. The live client trusted the lab
 gateway certificate explicitly and used `/cert:deny`.
 
-## Earlier partial results — December 9
+## Earlier partial results — December 9–10
 
 - Real internal Identity issued RDP grant
   `d69894e2-6e55-4200-be28-91cc4fc36b71` for `adam2444`.
@@ -79,7 +79,7 @@ The targeted Python suite ran **72 tests: 71 passed and one skipped**:
   tests.test_windows_user_data tests.test_gateway_rdp_config tests.test_management_ssh
 ```
 
-The PowerShell account fixture passed **36 checks**:
+The final PowerShell account fixture passed **36 checks**:
 
 ```sh
 pwsh -NoProfile -File tests/windows-accounts-tests.ps1
@@ -95,6 +95,12 @@ Final verification on the isolated Windows PR branch ran **479 Python tests:
 opt-in or unavailable tools). All **36 PowerShell checks** passed. Older Windows
 network fixtures were updated to pass validated Identity actors for RDP, so their
 network-failure assertions continue to exercise the intended paths.
+
+After merging `main` for PR review on December 11, the combined branch ran
+**509 Python tests: 503 passed and six skipped**, plus **36 passing PowerShell
+checks**. OpenAPI schema generation matched the committed schema, and all 60
+relative documentation links in the remaining PR changes resolved. This was
+automated regression verification; live desktop acceptance was not repeated.
 
 ## Successful desktop acceptance — December 10
 
@@ -166,9 +172,10 @@ that `adam2444` no longer existed. Three disconnected sessions from earlier fail
 account lifetimes required explicit operator logoff; this is distinct from the
 successful run's grant cleanup. The final console query showed only Administrator.
 The Administrator console was locked. Temporary validation scripts, HTTP staging,
-the disposable native-client container/image and expired credentials were removed. Operational VM disks, provisioning state,
-protected recovery credentials and trust material are retained. The lab target
-and gateway remain running for fresh grants.
+the disposable native-client container/image and expired credentials were removed.
+Operational VM disks, provisioning state, protected recovery credentials and trust
+material were retained. The lab target and gateway were left running for fresh
+grants at the end of acceptance.
 
 The full Windows lifecycle matrix, independent live revocation with surviving
 peer transports, reconnect denials, outage sweep, restart/retry and negative

@@ -3,6 +3,7 @@ import importlib.util
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 try:
     import yaml
@@ -36,6 +37,11 @@ class GatewayRDPConfig(unittest.TestCase):
             self.assertEqual(path.stat().st_mode & 0o777, 0o600)
             module.configure(path)
             self.assertEqual(yaml.safe_load(path.read_text()), configured)
+            with patch.dict('os.environ', {'LATCH_KUBERNETES_ENABLE': 'true'}):
+                module.configure(path)
+            kubernetes = yaml.safe_load(path.read_text())['kubernetes']
+            self.assertEqual(kubernetes, {'enable': True, 'listen': '0.0.0.0:8443',
+                'certificate': '/custom/http.crt', 'key': '/custom/http.key'})
 
     def test_http_filter_denies_browser_api_and_stream_and_keeps_upgrades(self):
         content = (ROOT / 'containers/warpgate-http.conf').read_text()

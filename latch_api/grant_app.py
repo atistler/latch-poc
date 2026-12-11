@@ -2,7 +2,7 @@
 import asyncio
 from contextlib import asynccontextmanager
 import logging
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import Depends, FastAPI, Header, HTTPException
@@ -12,36 +12,55 @@ from latch_api.access import TARGET_ID_PATTERN, AccessError
 from latch_api.documentation import (LivenessResponse, RequestErrorResponse,
                                      error_responses, install_documentation)
 from latch_api.identity import Actor, authentication
-from latch_api.target_access import TargetAccess
+from latch_api.target_access import NetworkDeviceTargetAdapter, TargetAccess
 
 logger = logging.getLogger('uvicorn.error')
 
 
-class GrantRequest(BaseModel):
+class GrantFields(BaseModel):
     model_config = ConfigDict(extra='forbid', strict=True)
     target_id: str = Field(pattern=TARGET_ID_PATTERN,
                            description='A target ID in the service inventory.')
-    transport: Literal['ssh', 'rdp']
-    public_key: str | None = Field(default=None, min_length=20, max_length=16384,
-                            description='Client OpenSSH public key used to authenticate to the gateway.')
     ttl_seconds: int = Field(default=300, ge=1, le=300)
     access_role: Literal['standard', 'readonly', 'operator', 'admin'] | None = Field(
-        default=None, description='Linux: standard/admin. Network device: readonly/operator/admin. Windows: omitted.')
+        default=None, description='Linux: standard/admin. Network device or Kubernetes: readonly/operator/admin. Windows: omitted.')
+
+
+class SSHGrantRequest(GrantFields):
+    transport: Literal['ssh']
+    public_key: str = Field(min_length=20, max_length=16384,
+                           description='Client OpenSSH public key used to authenticate to the gateway.')
+
+
+class RDPGrantRequest(GrantFields):
+    transport: Literal['rdp']
+    public_key: None = None
+    access_role: None = None
+
+
+class KubernetesGrantRequest(GrantFields):
+    transport: Literal['kubernetes']
+    public_key: None = None
+
+
+GrantRequest = Annotated[SSHGrantRequest | RDPGrantRequest | KubernetesGrantRequest,
+                         Field(discriminator='transport')]
 
 
 class GrantResponse(BaseModel):
     grant_id: str
     target_id: str
-    target_type: Literal['linux', 'windows', 'network_device']
-    transport: Literal['ssh', 'rdp']
+    target_type: Literal['linux', 'windows', 'network_device', 'kubernetes']
+    transport: Literal['ssh', 'rdp', 'kubernetes']
     state: Literal['creating', 'active', 'revoking', 'cleanup_pending', 'revoked']
     expires_at: str = Field(description='UTC expiry timestamp in RFC 3339 format.')
     gateway_ssh_username: str | None = Field(default=None, description='Warpgate SSH user:target selector.')
-    gateway_username: str | None = Field(default=None, description='Warpgate native RDP user:target selector.')
+    gateway_username: str | None = Field(default=None, description='Warpgate native RDP selector or per-grant Kubernetes username.')
     access_role: Literal['standard', 'readonly', 'operator', 'admin'] | None = None
     gateway_host: str | None = None
     gateway_port: int | None = None
     gateway_host_public_key: str | None = Field(default=None, description='Trusted gateway SSH host key.')
+    namespace: str | None = Field(default=None, description='Inventory-approved Kubernetes namespace.')
 
 
 class GrantCredentials(BaseModel):
@@ -52,9 +71,24 @@ class GrantCredentials(BaseModel):
     expires_at: str | None = None
 
 
+class KubernetesGrantCredentials(BaseModel):
+    grant_id: str
+    transport: Literal['kubernetes']
+    expires_at: str
+    gateway_username: str
+    namespace: str
+    server: str
+    certificate_authority_data: str
+    token: str = Field(description='Short-lived Warpgate bearer token; never a cluster service-account token.')
+
+
 def create_grant_app(access, target_type, *, authenticator=None, sweep_interval=2):
     if target_type not in ('linux', 'os', 'network_device'):
         raise ValueError('Unsupported target type')
+
+    issuer = access
+    if target_type == 'network_device' and not isinstance(access, TargetAccess):
+        issuer = NetworkDeviceTargetAdapter(access)
 
     @asynccontextmanager
     async def lifespan(app):
@@ -80,9 +114,9 @@ def create_grant_app(access, target_type, *, authenticator=None, sweep_interval=
 
     app = FastAPI(title='Latch target access API', version='1.0.0', docs_url=None,
                   redoc_url='/docs', lifespan=lifespan,
-                  description=('Short-lived SSH or native RDP grants for targets in this service inventory. Sessions are recorded. '
+                  description=('Short-lived SSH, native RDP or Kubernetes grants for targets in this service inventory. Sessions are recorded. '
                                'The inventory selects the target type. Internal Identity tokens require '
-                               'the Racker role; Warpgate injects target credentials; native RDP gateway credentials have an owner-only endpoint.'))
+                               'the Racker role; Warpgate injects target credentials; RDP and Kubernetes gateway credentials have an owner-only endpoint.'))
     install_documentation(app)
     authenticate = authentication(app, authenticator)
 
@@ -109,23 +143,11 @@ def create_grant_app(access, target_type, *, authenticator=None, sweep_interval=
                          'description': 'Invalid target request, transport, access role, TTL or SSH public key.'}})
     def issue(request: GrantRequest, actor_id=Depends(authenticate),
               idempotency_key: str | None = Header(default=None, max_length=128,
-                  description=('Retry key scoped to the authenticated actor. Supported for Linux and Windows targets; '
+                  description=('Retry key scoped to the authenticated actor. Supported for Linux, Windows and Kubernetes targets; '
                                'network device targets reject this header.'))):
-        if request.transport == 'ssh' and request.public_key is None:
-            raise HTTPException(422, 'SSH requires a client public key')
-        if request.transport == 'rdp' and (request.public_key is not None or request.access_role is not None):
-            raise HTTPException(422, 'RDP does not accept an SSH key or Linux access role')
-        if isinstance(access, TargetAccess) or target_type in ('linux', 'os'):
-            return invoke(access.issue, actor_id, request.target_id, request.public_key,
-                          request.ttl_seconds, idempotency_key,
-                          access_role=request.access_role, transport=request.transport)
-        if request.transport != 'ssh' or request.access_role not in ('readonly', 'operator', 'admin'):
-            raise HTTPException(422, 'Network device targets require an access role')
-        if idempotency_key is not None:
-            raise HTTPException(422, 'Network device targets do not support idempotency keys')
-        return invoke(access.issue, actor_id.actor_id if isinstance(actor_id, Actor) else actor_id,
-                      request.target_id, request.access_role,
-                      request.public_key, request.ttl_seconds)
+        return invoke(issuer.issue, actor_id, request.target_id, request.public_key,
+                      request.ttl_seconds, idempotency_key,
+                      access_role=request.access_role, transport=request.transport)
 
     @app.get('/v1/grants/{grant_id}', response_model=GrantResponse, response_model_exclude_none=True,
              responses=errors, tags=['Grants'], operation_id='getGrant')
@@ -139,10 +161,10 @@ def create_grant_app(access, target_type, *, authenticator=None, sweep_interval=
         return invoke(access.revoke, actor_id.actor_id if isinstance(actor_id, Actor) else actor_id, str(grant_id))
 
     if target_type in ('linux', 'os'):
-        @app.get('/v1/grants/{grant_id}/credentials', response_model=GrantCredentials,
+        @app.get('/v1/grants/{grant_id}/credentials', response_model=GrantCredentials | KubernetesGrantCredentials,
                  response_model_exclude_none=True, responses=errors, tags=['Grants'],
                  operation_id='getGrantCredentials',
-                 description='Owner-only native RDP gateway credentials. Keep in a protected client file; never log.')
+                 description='Owner-only native RDP or Kubernetes gateway credentials. Keep in a protected client file; never log.')
         def credentials(grant_id: UUID, actor_id=Depends(authenticate)):
             return invoke(access.credentials, actor_id.actor_id if isinstance(actor_id, Actor) else actor_id, str(grant_id))
 
