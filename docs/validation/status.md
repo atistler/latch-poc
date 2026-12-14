@@ -1,5 +1,11 @@
 # Current validation status
 
+The [December 13 Windows Arm deployment retry](reports/2026-12-13-windows-arm-deployment.md)
+confirmed a healthy lab and working Arm KVM, but Microsoft's ISO-link service
+again rejected the download. No Windows Arm guest is deployed. Live Arm SSH,
+native RDP and dynamic-DNAT lifecycle cleanup remain unverified; the observed
+empty forwarding table is only an idle baseline.
+
 The [Windows RDP account report](reports/2026-12-10-windows-rdp-accounts.md)
 records real Identity authentication, a usable native RDP desktop as `adam2444`
 and concurrent SSH with the same account SID. Gateway expiry closed both observed
