@@ -232,10 +232,10 @@ with urllib.request.urlopen(r,timeout=20) as response: response.read()
             for name, endpoint in item['NetworkSettings']['Networks'].items()}
             for item in json.loads(result.stdout)}
         expected = {
-            'warpgate': {'control': '10.1.1.2', 'management': '10.1.3.10'},
-            'freertr': {'device_management': '10.1.4.20'},
-            'tacacs': {'management': '10.1.3.21'},
-            'device-router': {'management': '10.1.3.253', 'device_management': '10.1.4.1'},
+            'warpgate': {'gateway_transit': '10.1.1.2', 'service_management': '10.1.3.10'},
+            'freertr': {'device_target_management': '10.1.4.20'},
+            'tacacs': {'service_management': '10.1.3.21'},
+            'device-router': {'service_management': '10.1.3.253', 'device_target_management': '10.1.4.1'},
         }
         if actual != expected:
             raise RuntimeError('Live network attachments differ from the routed topology: ' + repr(actual))

@@ -15,7 +15,7 @@ from latch_common.warpgate import Api
 
 
 USERNAME = 'latch'
-TARGET = 'latch-vm'
+TARGET = 'latch-linux-target'
 BACKEND = 'latch-openbao'
 
 

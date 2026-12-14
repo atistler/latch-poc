@@ -1,6 +1,12 @@
 #!/bin/bash
 set -euo pipefail
 umask 077
+# Explicit lab Windows setup exports public certificates here; preserve trust on restart.
+if compgen -G "/config/windows-rdp-ca/*.crt" >/dev/null; then
+    mkdir -p /usr/local/share/ca-certificates/latch-windows
+    cp /config/windows-rdp-ca/*.crt /usr/local/share/ca-certificates/latch-windows/
+    update-ca-certificates >/dev/null
+fi
 if [[ ${LATCH_KUBERNETES_ENABLE:-false} == true ]]; then
     update-ca-certificates >/dev/null
 fi

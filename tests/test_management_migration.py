@@ -45,7 +45,7 @@ class MigrationSafety(unittest.TestCase):
             if args[:2] == ('docker', 'inspect'):
                 return json.dumps([self.container()])
             if args[:2] == ('docker', 'compose'):
-                return json.dumps({'services': {'openbao': {}}, 'networks': {'management': {'ipam': {'config': []}}}})
+                return json.dumps({'services': {'openbao': {}}, 'networks': {'service_management': {'ipam': {'config': []}}}})
             return ''
 
         def archive(args, **kwargs):
@@ -67,7 +67,7 @@ class MigrationSafety(unittest.TestCase):
                 for path in backup.iterdir():
                     self.assertEqual(path.stat().st_mode & 0o777, 0o600)
                 rollback = json.loads((backup / 'rollback-compose.json').read_text())
-                self.assertEqual(rollback['networks']['management']['ipam']['config'][0]['subnet'], module.OLD)
+                self.assertEqual(rollback['networks']['service_management']['ipam']['config'][0]['subnet'], module.OLD)
                 stop = next(i for i, args in enumerate(calls) if args[:2] == ('docker', 'stop'))
                 cold = next(i for i, args in enumerate(calls) if args[:2] == ('docker', 'run'))
                 remove = next(i for i, args in enumerate(calls) if args[:2] == ('docker', 'rm'))
@@ -108,7 +108,7 @@ class MigrationSafety(unittest.TestCase):
             if args[:2] == ('docker', 'inspect'):
                 return json.dumps([self.container()])
             if args[:2] == ('docker', 'compose'):
-                return json.dumps({'services': {'openbao': {}}, 'networks': {'management': {'ipam': {}}}})
+                return json.dumps({'services': {'openbao': {}}, 'networks': {'service_management': {'ipam': {}}}})
             return ''
 
         def direct_command(args, **kwargs):

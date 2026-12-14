@@ -27,6 +27,7 @@ from latch_api.access import AccessError, timestamp, validate_public_key, valida
 from latch_api.gateway import GatewayControl
 from latch_api.authentication import CertificateSSH, TemporaryPasswordRDP, ssh_options, rdp_options
 from latch_api.identity import Actor
+from latch_api.windows_accounts import WindowsRdpUnavailable
 
 
 from latch_api.network_access import NetworkAccess, NetworkPath
@@ -408,6 +409,7 @@ class WindowsTargetAccess:
             try:
                 NetworkAccess(self.network).ensure(target.network_path('ssh'))
                 if transport == 'rdp':
+                    self.accounts.check_rdp(target)
                     NetworkAccess(self.network).ensure(target.network_path('rdp'))
                 password = None
                 if credential_file:
@@ -431,8 +433,10 @@ class WindowsTargetAccess:
                 if self.clock() >= expires:
                     raise AccessError('Grant expired during provisioning')
                 self._state(grant_id, 'active')
-            except Exception:
+            except Exception as error:
                 self._cleanup(grant_id)
+                if isinstance(error, WindowsRdpUnavailable):
+                    raise
                 raise AccessError('Windows target access provisioning failed; cleanup scheduled') from None
             return self._public(self._row(grant_id))
 

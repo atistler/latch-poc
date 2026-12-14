@@ -40,6 +40,6 @@
     "required_os": "Windows Server x64, standalone or member server; domain controllers unsupported",
     "bootstrap": "scripts/windows/bootstrap.ps1",
     "rdp_trust": "Install the issuing CA in the gateway system root store; the example FIP endpoint requires an IP SAN of 100.64.10.121 (there is no TLS-name override)",
-    "notes": "Template only; placeholder UUIDs are not deployed resources. Replace target coordinates and verified SSH pins. SSH uses temporary standard actor-named accounts with CA-only login; the legacy username field never selects a new actor login. Management SSH principal latch is restricted to the protected local account helper. RDP uses per-grant local accounts. Run the opt-in real Windows Server acceptance harness."
+    "notes": "Template only; placeholder UUIDs are not deployed resources. Replace target coordinates and verified SSH pins. SSH uses temporary standard actor-named accounts with CA-only login; the legacy username field never selects a new actor login. Management SSH principal latch is restricted to the protected local account helper. RDP checks target readiness at request time and shares the same Identity-named temporary account as SSH. Bootstrap succeeds with RDP disabled. Run the opt-in real Windows Server acceptance harness."
   }
 }

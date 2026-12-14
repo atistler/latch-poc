@@ -203,7 +203,7 @@ def configure_gateway():
         # Cloud-init prints public host keys on the OpenStack console. Obtain
         # the initial trust anchor through the host, rather than network TOFU.
         result = management_host('source /home/stack/latch/guest/common.sh; os_auth; '
-                       'openstack console log show latch-vm', capture_output=True, text=True)
+                       'openstack console log show latch-linux-target', capture_output=True, text=True)
         import re
         match = re.search(r'ssh-ed25519 [A-Za-z0-9+/=]+', result.stdout)
         if not match:
@@ -499,7 +499,7 @@ def main(argv=None):
     # Their parser and dispatcher belong exclusively to lab_cli.
     moved_commands = (
         'up', 'install', 'provision', 'status', 'logs', 'host-shell', 'certificate',
-        'verify', 'down', 'doctor', 'network-up', 'network-verify', 'network-down',
+        'verify', 'down', 'doctor', 'network-up', 'network-verify', 'network-down', 'windows-enable-rdp',
     )
 
     def access_command(value):

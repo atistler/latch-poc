@@ -11,7 +11,7 @@ import cli as access
 
 COMMANDS = (
     'up', 'install', 'provision', 'status', 'logs', 'host-shell', 'certificate',
-    'verify', 'down', 'doctor', 'network-up', 'network-verify', 'network-down',
+    'verify', 'down', 'doctor', 'network-up', 'network-verify', 'network-down', 'windows-enable-rdp',
 )
 
 
@@ -19,9 +19,17 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog='latch-lab', description=__doc__, allow_abbrev=False)
     parser.add_argument('command', choices=COMMANDS,
                         help='Manage lab services, provisioning and verification')
+    parser.add_argument('--target', help='Windows inventory target for windows-enable-rdp')
     args = parser.parse_args(argv)
+    if (args.command == 'windows-enable-rdp') != bool(args.target):
+        parser.error('--target is required only for windows-enable-rdp')
     command = args.command
-    if command.startswith('network-'):
+    if command == 'windows-enable-rdp':
+        if access.backend() != 'lima':
+            raise RuntimeError('Windows lab setup requires the Lima backend')
+        import windows_lab
+        windows_lab.enable_rdp(args.target, access.settings())
+    elif command.startswith('network-'):
         if access.backend() != 'lima':
             raise RuntimeError('Network-device integration requires the Lima backend')
         if command == 'network-up':
@@ -40,6 +48,7 @@ def main(argv=None):
             if (access.STATE / 'vm/inventory.json').exists():
                 access.run(access.server_integration.compose(['build', 'server-api'], access.settings()))
             access.management_host(f'sudo env LAB_BAO_PORT={access.settings().get("LAB_BAO_PORT", "8200")} python3 /home/stack/latch/guest/management-migrate.py prepare')
+            access.management_host('sudo python3 /home/stack/latch/guest/network-names-migrate.py')
             access.run(['docker', 'compose', 'up', '--no-build', '-d', '--wait', '--wait-timeout', '300'])
             access.management_host(f'sudo env LAB_BAO_PORT={access.settings().get("LAB_BAO_PORT", "8200")} python3 /home/stack/latch/guest/management-migrate.py verify')
         else:

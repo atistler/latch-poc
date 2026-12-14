@@ -18,7 +18,7 @@ import lab_cli as lab_commands
 ACCESS_COMMANDS = ('grant', 'grant-status', 'revoke', 'connect', 'sessions', 'kubeconfig')
 LAB_COMMANDS = ('up', 'install', 'provision', 'status', 'logs', 'host-shell',
                 'certificate', 'verify', 'down', 'doctor', 'network-up',
-                'network-verify', 'network-down')
+                'network-verify', 'network-down', 'windows-enable-rdp')
 
 
 class CommandBoundary(unittest.TestCase):
@@ -528,6 +528,7 @@ class LimaResume(unittest.TestCase):
             lab_commands.main()
         self.assertEqual(guest.call_args_list, [
             call('sudo env LAB_BAO_PORT=8200 python3 /home/stack/latch/guest/management-migrate.py prepare'),
+            call('sudo python3 /home/stack/latch/guest/network-names-migrate.py'),
             call('sudo env LAB_BAO_PORT=8200 python3 /home/stack/latch/guest/management-migrate.py verify'),
             call('test -f /opt/latch/install-complete', check=False),
             call('sudo install -m 755 /home/stack/latch/guest/network.sh /usr/local/sbin/latch-network'),

@@ -1,5 +1,11 @@
 # Preconfigured Windows RDP — 2026-12-07
 
+> Scope update (2026-12-11): RDP readiness is no longer a bootstrap prerequisite.
+> Bootstrap prepares SSH/account management with RDP enabled or disabled; RDP
+> grant requests validate local readiness and report disabled or misconfigured
+> RDP to the actor. The earlier bootstrap requirements below are historical.
+> See the current [Windows guide](../../guides/windows-access.md).
+
 Windows RDP is an external prerequisite. Latch bootstrap configures CA-only
 SSH and temporary-account management, and validates existing local RDP readiness
 before making bootstrap changes and again at completion. It does not enable RDP,

@@ -220,8 +220,9 @@ trusted infrastructure already supplies explicitly preconfigured reachability.
 
 No `credential_file` or fixed Windows password is accepted. SSH uses a short-lived
 CA certificate and temporary standard actor-account lease; the restricted `latch`
-helper creates a different temporary local account/password for each RDP grant. No domain identity or built-in Administrator
-is an actor target account.
+helper creates or retains the same Identity-named standard account across SSH and RDP
+leases. Overlapping RDP grants retain the same upstream password. No domain identity
+or built-in Administrator is an actor target account.
 
 RDP targets require both `verify_tls: true` and `nla: true`. Install the target's
 issuing CA in the gateway system trust store. For a routed floating-IP endpoint,
@@ -249,10 +250,15 @@ The vendor-data service reads `LATCH_WINDOWS_PROFILES_FILE`; Compose mounts
 `config/windows/profiles.json` read-only. The committed empty mapping disables
 Windows image selection. Copy the adjacent example and replace all values. This
 map is separate from OS access inventory: it binds trusted Nova image UUIDs to
-first-boot policy containing the public SSH CA and trusted source/TLS settings.
-No account password is preseeded. RDP must already be enabled and configured,
-including NLA/TLS, a bound trusted certificate/private key and restricted firewall
-policy. Bootstrap configures SSH and validates local RDP prerequisites read-only.
+first-boot policy containing the public SSH CA and trusted SSH source settings.
+Legacy RDP identity/thumbprint profile fields are optional and do not make RDP
+readiness a bootstrap prerequisite.
+No account password is preseeded. Bootstrap configures SSH and restricted
+account management whether RDP is enabled or disabled, leaving RDP settings
+unchanged. RDP grant requests validate local readiness through management SSH;
+the CLI reports disabled or misconfigured RDP to the actor. A usable RDP session
+requires NLA/TLS, a bound trusted certificate/private key and restricted firewall
+policy configured through the customer's normal management process.
 The API and CLI payloads contain public configuration only; PFX/passphrase delivery
 and the `ca_certificate_path` profile field are removed. A fixed image-ID map does
 not solve per-target identity selection or external RDP provisioning.

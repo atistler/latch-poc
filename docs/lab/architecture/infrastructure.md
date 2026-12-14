@@ -15,7 +15,7 @@ trusted `network` inventory. Their account lifecycles and transports differ:
 | Path | What Latch configures | How the target authenticates the connection |
 | --- | --- | --- |
 | Linux OS | Warpgate admission, restricted OpenStack network path and a temporary actor-account lease with standard/admin privileges | OpenBao signs the gateway key for the managed actor account; the target checks the live lease and signed grant identity |
-| Windows OS | CA-only SSH, optional restricted OpenStack network paths and a temporary local account per native RDP grant | The gateway uses CA certificates for SSH; restricted management creates/removes RDP accounts; RDP requires target TLS trust and NLA |
+| Windows OS | CA-only SSH, optional restricted OpenStack network paths and a temporary Identity-named local account shared by its SSH/RDP leases | The gateway uses CA certificates for SSH; restricted management creates/removes RDP accounts; RDP requires target TLS trust and NLA |
 | Network device | Warpgate admission and a temporary directory account | The device asks TACACS+ to authenticate the account and authorize commands using LDAP role membership |
 
 The Linux adapter supports the lab's **OpenStack VM** path and explicit direct
@@ -75,11 +75,31 @@ it is not a live network connection from Latch to the tenant.
 
 | Network | Lab subnet | Members and routing |
 | --- | --- | --- |
-| Gateway ingress | `10.1.1.0/24` | Warpgate `10.1.1.2`; Linux host bridge gateway `.254` |
-| Service management | `10.1.3.0/24` | Warpgate `.10`, TACACS+ `.21`, device-router `.253`; APIs, OpenBao and LDAP use Docker service names; bridge gateway `.254` |
-| Device management | `10.1.4.0/24` | freeRouter `.20`; device-router `.1` provides the permitted SSH and TACACS+ routes |
-| OpenStack external/provider | `100.64.10.0/24` | Floating IP `.120`, OVS `br-ex` `.1/32`, diagnostic probe `.2`, bridge gateway `.254` |
-| Tenant | `192.168.20.0/24` | Neutron router `.1`, VM `.15`; VM SSH accepts only source `10.1.1.2/32` |
+| Gateway transit (`gateway_transit`) | `10.1.1.0/24` | Warpgate `10.1.1.2`; Linux host bridge gateway `.254` |
+| Service management (`service_management`) | `10.1.3.0/24` | Warpgate `.10`, TACACS+ `.21`, device-router `.253`; APIs, OpenBao and LDAP use Docker service names; bridge gateway `.254` |
+| Device target management (`device_target_management`) | `10.1.4.0/24` | freeRouter `.20`; device-router `.1` provides the permitted SSH and TACACS+ routes |
+| OpenStack target management (`latch-target-management`) | `100.64.10.0/24` | Floating IP `.120`, OVS `br-ex` `.1/32`, diagnostic probe `.2`, bridge gateway `.254` |
+| Customer tenant (`latch-customer-tenant`) | `192.168.20.0/24` | Neutron router `.1`, VM `.15`; VM SSH accepts only source `10.1.1.2/32` |
+
+The parenthesized Docker network keys above are the current
+`compose.lima.yaml` names. Compose normally prefixes its generated network names
+with the project name, for example `latch-poc_service_management`. These logical
+names do not rename a Linux bridge or change a subnet.
+
+The OpenStack external network is named `latch-target-management`, with subnet
+`latch-target-management-subnet`. It supplies the dynamically forwarded target
+management endpoints. The underlying Docker/Linux bridge remains
+`latch-provider`: Linux interface names are limited to 15 characters, so the
+longer OpenStack resource name cannot be used for that bridge. The logical
+OpenStack network name does not change its flat provider mapping or IP range.
+The tenant subnet is `latch-customer-tenant-subnet`; the Linux target and its
+Neutron port are `latch-linux-target` and `latch-linux-target-port`. Resource
+names describe their roles; trusted inventory continues to use immutable UUIDs.
+
+`lab-region-1` is the logical region label for the lab architecture. The actual
+Keystone service-catalog region remains `RegionOne`, and OpenStack client
+configuration must continue to use `RegionOne`. Renaming a logical label does not
+migrate service endpoints or existing credentials.
 
 The client network belongs to the user and is not provisioned by Latch.
 Authentication, authorization and accounting (AAA) services use **service
@@ -400,12 +420,15 @@ and elevated `UserDataPlugin` execute config-drive `user_data` directly, includi
 on Nova-backed Ironic nodes without HTTP metadata. No guest fetch bridge, custom
 plugin or image configuration change is required. Standalone Ironic is outside
 this runbook. The rendered wrapper invokes the
-same SSH/RDP bootstrap as console provisioning: temporary standard SSH actor leases,
-restricted management helper, minute SYSTEM sweep, NLA/TLS RDP, certificate
-binding and scoped firewall. No account password is preseeded. Optional trusted
-CLI PFX/passphrase/CA delivery embeds TLS private material in protected config-drive
-user data; alternatively preinstall the matching RDP certificate. API vendor data
-remains public configuration without private keys/passwords.
+same bootstrap as console provisioning: temporary standard actor-account leases,
+restricted management helper, minute SYSTEM sweep, CA-only SSH and scoped SSH
+firewall rules. No account password is preseeded. RDP may be enabled or disabled;
+bootstrap does not configure its service, listener, certificate or firewall.
+RDP grant requests validate local readiness through management SSH and report
+disabled or misconfigured RDP to the actor. The customer's management process
+owns RDP configuration and target/gateway certificate trust. Both API vendor data
+and CLI user data contain public configuration without PFX bundles, private keys,
+passphrases or account passwords.
 See the complete [Linux/Windows vendor-data contract](../../guides/vendor-data.md),
 including the server-create command and first-boot verification. Check a fresh
 `C:\ProgramData\Latch\bootstrap.json` and `-ValidateOnly`: Cloudbase-Init can

@@ -13,7 +13,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 @unittest.skipUnless(shutil.which('jq'), 'resume checks require jq')
 class ResumeTests(unittest.TestCase):
-    def resume(self, state, agent_mode='retry', namespace='ready', domain='running'):
+    def resume(self, state, agent_mode='retry', namespace='ready', domain='running',
+               target_name='latch-linux-target'):
         with tempfile.TemporaryDirectory() as directory:
             work = Path(directory)
             binary = work / 'bin'
@@ -64,7 +65,8 @@ args = sys.argv[1:]
 with (work / 'calls').open('a') as stream:
     stream.write(' '.join(args) + '\\n')
 if args[:2] == ['server', 'list']:
-    print(json.dumps([] if (work / 'state').read_text() == 'ABSENT' else [{'Name': 'latch-vm'}]))
+    names = ['latch-linux-target', 'latch-vm'] if os.environ['RESUME_TEST_TARGET'] == 'BOTH' else [os.environ['RESUME_TEST_TARGET']]
+    print(json.dumps([] if (work / 'state').read_text() == 'ABSENT' else [{'Name': name} for name in names]))
 elif args[:3] == ['network', 'agent', 'list']:
     # First poll sees a stale L3 heartbeat; recovery must wait for a live one.
     first = not (work / 'polled').exists()
@@ -104,7 +106,8 @@ else:
                 path.chmod(0o755)
             env = dict(os.environ, PATH=f'{binary}:{os.environ["PATH"]}',
                        RESUME_TEST_STATE=str(work), RESUME_TEST_AGENTS=agent_mode,
-                       RESUME_TEST_NAMESPACE=namespace, RESUME_TEST_DOMAIN=domain)
+                       RESUME_TEST_NAMESPACE=namespace, RESUME_TEST_DOMAIN=domain,
+                       RESUME_TEST_TARGET=target_name)
             result = subprocess.run(['/bin/bash', str(work / 'resume.sh')],
                                     env=env, capture_output=True, text=True, timeout=10)
             return result, (work / 'calls').read_text().splitlines()
@@ -113,12 +116,24 @@ else:
         result, calls = self.resume('SHUTOFF')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(calls.count('network agent list -f json'), 2)
-        self.assertIn('server start latch-vm', calls)
+        self.assertIn('server start latch-linux-target', calls)
+
+    def test_old_lab_target_starts_before_provision_can_rename_it(self):
+        result, calls = self.resume('SHUTOFF', 'healthy', target_name='latch-vm')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(calls.count('server start latch-vm'), 1)
+        self.assertNotIn('server start latch-linux-target', calls)
+
+    def test_current_and_legacy_targets_are_ambiguous_and_neither_is_started(self):
+        result, calls = self.resume('SHUTOFF', 'healthy', target_name='BOTH')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('resolve the duplicate explicitly', result.stderr)
+        self.assertFalse(any(call.startswith('server start ') for call in calls))
 
     def test_running_tenant_is_not_restarted(self):
         result, calls = self.resume('ACTIVE')
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertNotIn('server start latch-vm', calls)
+        self.assertNotIn('server start latch-linux-target', calls)
 
     def test_unprovisioned_cloud_is_ready_without_a_tenant(self):
         result, calls = self.resume('ABSENT')
@@ -129,7 +144,7 @@ else:
         result, calls = self.resume('ERROR')
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('Tenant is in ERROR state', result.stderr)
-        self.assertNotIn('server start latch-vm', calls)
+        self.assertNotIn('server start latch-linux-target', calls)
 
     def test_stale_active_agents_trigger_one_ordered_rpc_recovery(self):
         result, calls = self.resume('SHUTOFF', 'recover')
@@ -158,14 +173,14 @@ else:
     def test_stale_nova_active_waits_for_reconciliation_then_starts_once(self):
         result, calls = self.resume('ACTIVE', 'healthy', domain='reconcile')
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(calls.count('server start latch-vm'), 1)
+        self.assertEqual(calls.count('server start latch-linux-target'), 1)
         self.assertGreaterEqual(calls.count('virsh domstate instance-00000001'), 2)
 
     def test_nova_active_with_stopped_domain_fails(self):
         result, calls = self.resume('ACTIVE', 'healthy', domain='stopped')
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('libvirt domain must be running', result.stderr)
-        self.assertNotIn('server start latch-vm', calls)
+        self.assertNotIn('server start latch-linux-target', calls)
 
 
 if __name__ == '__main__':

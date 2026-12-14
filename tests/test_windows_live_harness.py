@@ -20,6 +20,7 @@ class WindowsLiveHarness(unittest.TestCase):
 
     def harness(self):
         harness = object.__new__(Harness)
+        harness.args = SimpleNamespace(expected_platform='any', expected_architecture='any')
         harness.target = {'username': 'latch_access'}
         harness.expected_username = 'alice-smith'
         harness.checks = []
@@ -32,6 +33,7 @@ class WindowsLiveHarness(unittest.TestCase):
         import json
         return SimpleNamespace(returncode=0, stdout=json.dumps({
             'product_type': 3, 'domain_role': 3, 'architecture': '64-bit',
+            'build_number': '20348', 'processor_architecture': 9,
             'administrator': False, 'username': username, 'nla': True, 'tls': True}))
 
     def test_platform_compares_authenticated_actor_username_and_rejects_standing_account(self):

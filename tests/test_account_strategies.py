@@ -13,6 +13,8 @@ class AccountStrategies(unittest.TestCase):
         self.assertIs(strategy.release(target, lease), backend.release.return_value)
         backend.ensure.assert_called_once_with(target, lease)
         backend.release.assert_called_once_with(target, lease)
+        self.assertIs(strategy.check_rdp(target), backend.check_rdp.return_value)
+        backend.check_rdp.assert_called_once_with(target)
         self.assertEqual(strategy.name, 'local')
 
     def test_ldap_account_management_preserves_lease_and_revokes_exact_id(self):

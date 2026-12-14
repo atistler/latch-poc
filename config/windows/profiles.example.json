@@ -6,8 +6,6 @@
     ],
     "management_sources": [
       "192.0.2.20/32"
-    ],
-    "rdp_dns_name": "100.64.10.121",
-    "rdp_certificate_thumbprint": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    ]
   }
 }

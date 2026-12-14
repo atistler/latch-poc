@@ -109,7 +109,7 @@ class InstalledEntrypointProcesses(unittest.TestCase):
     def test_both_entrypoints_resolve_checkout_and_display_distinct_help(self):
         for name, choices in (
             ('latch', '{grant,grant-status,revoke,connect,sessions,kubeconfig}'),
-            ('latch-lab', '{up,install,provision,status,logs,host-shell,certificate,verify,down,doctor,network-up,network-verify,network-down}'),
+            ('latch-lab', '{up,install,provision,status,logs,host-shell,certificate,verify,down,doctor,network-up,network-verify,network-down,windows-enable-rdp}'),
         ):
             with self.subTest(entrypoint=name):
                 result = self.invoke(name, '--help')

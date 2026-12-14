@@ -27,8 +27,8 @@ def prepare():
     directory = Path('/home/stack/latch/.state/vm')
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     directory.chmod(0o700)
-    server = os_cli('server', 'show', 'latch-vm')
-    port = os_cli('port', 'show', 'latch-vm-port')
+    server = os_cli('server', 'show', 'latch-linux-target')
+    port = os_cli('port', 'show', 'latch-linux-target-port')
     group = os_cli('security', 'group', 'show', 'latch-ssh')
     floating_ips = os_cli('floating', 'ip', 'list', '--floating-ip-address', '100.64.10.120')
     if len(floating_ips) != 1 or port['device_id'] != server['id']:
