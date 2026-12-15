@@ -1,0 +1,140 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1460" viewBox="0 0 1920 1460">
+<title>Regional target connectivity | routing and ownership</title>
+<desc>Every gateway group serves its own region. Example IPs/ports below are illustrative reservations, not assigned production addresses. This is a design baseline, not a built or validated production environment.</desc>
+<defs>
+<marker id="arrow-control" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#4672a8"/></marker>
+<marker id="arrow-session" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#39815d"/></marker>
+<marker id="arrow-storage" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#8063a9"/></marker>
+<marker id="arrow-open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#b77c16"/></marker>
+<marker id="arrow-guard" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#b55249"/></marker>
+<marker id="arrow-neutral" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#7e8a98"/></marker>
+</defs>
+<rect width="1920" height="1460" fill="white"/>
+<g font-family="Arial, sans-serif" fill="#172b42">
+<g><title>OPENSTACK OS TARGETS | shared regional management external network; separate public pools - </title><rect x="480" y="170" width="1400" height="570" fill="#e9f6ef" stroke="#39815d" fill-opacity="0.35" stroke-width="1"/>
+<text x="496" y="202" font-size="18" font-weight="700">OPENSTACK OS TARGETS | shared regional management external network; separate public pools</text></g>
+<g><title>DIRECT MANAGEMENT ENDPOINTS | separate OS / network-device destination policies - </title><rect x="480" y="800" width="1400" height="280" fill="#e9f6ef" stroke="#39815d" fill-opacity="0.35" stroke-width="1"/>
+<text x="496" y="832" font-size="18" font-weight="700">DIRECT MANAGEMENT ENDPOINTS | separate OS / network-device destination policies</text></g>
+<polyline points="420,335.0 450,335 450,380 520,380.0" fill="none" stroke="#39815d" stroke-width="2" marker-end="url(#arrow-session)"/>
+<polyline points="900,380.0 960,380.0" fill="none" stroke="#39815d" stroke-width="2" marker-end="url(#arrow-session)"/>
+<polyline points="1340,380.0 1400,380.0" fill="none" stroke="#39815d" stroke-width="2" marker-end="url(#arrow-session)"/>
+<polyline points="420,404.0 450,404 450,947.5 700,947.5" fill="none" stroke="#39815d" stroke-width="2" marker-end="url(#arrow-session)"/>
+<polyline points="1180,947.5 1360,947.5" fill="none" stroke="#4672a8" stroke-width="2" marker-end="url(#arrow-control)"/>
+<g><title>Regional HA gateway group - Small fixed set of distinct egress IPs, stable across pod/node failure. Shared regional gateways admit each identity only to approved targets.
+HA egress mechanism OPEN [D016].</title><a href="../../../decisions/kubernetes-networking.md"><rect x="40" y="220" width="380" height="230" fill="#e9f6ef" stroke="#39815d" stroke-width="1.5"/>
+<text x="56" y="252" font-size="18" font-weight="700">Regional HA gateway group</text>
+<text x="56" y="280.5" font-size="16">Small fixed set of distinct egress IPs,</text>
+<text x="56" y="300.5" font-size="16">stable across pod/node failure. Shared</text>
+<text x="56" y="320.5" font-size="16">regional gateways admit each identity</text>
+<text x="56" y="340.5" font-size="16">only to approved targets.</text>
+<text x="56" y="360.5" font-size="16">HA egress mechanism OPEN [D016].</text></a></g>
+<g><title>Required external source enforcement - Only approved regional gateway egress and explicitly approved management / break-glass systems may reach target management endpoints.
+Enforce outside guest / device administrator control; host firewall is supplementary.
+Workstation direct target access denied.
+Globally unique management floating IPs and device management IPs from 100.64.0.0/10. Customer-private networks may overlap behind DNAT.
+OPEN [D001]: enforcement mechanism, ownership and exact allocations.</title><a href="../../../decisions/network-requirements.md"><rect x="40" y="530" width="380" height="500" fill="#fff3d6" stroke="#b77c16" stroke-width="1.5" stroke-dasharray="6 3"/>
+<text x="56" y="562" font-size="18" font-weight="700">Required external source</text>
+<text x="56" y="584.5" font-size="18" font-weight="700">enforcement</text>
+<text x="56" y="613.0" font-size="16">Only approved regional gateway egress</text>
+<text x="56" y="633.0" font-size="16">and explicitly approved management /</text>
+<text x="56" y="653.0" font-size="16">break-glass systems may reach target</text>
+<text x="56" y="673.0" font-size="16">management endpoints.</text>
+<text x="56" y="693.0" font-size="16">Enforce outside guest / device</text>
+<text x="56" y="713.0" font-size="16">administrator control; host firewall is</text>
+<text x="56" y="733.0" font-size="16">supplementary.</text>
+<text x="56" y="753.0" font-size="16">Workstation direct target access</text>
+<text x="56" y="773.0" font-size="16">denied.</text>
+<text x="56" y="793.0" font-size="16">Globally unique management floating IPs</text>
+<text x="56" y="813.0" font-size="16">and device management IPs from</text>
+<text x="56" y="833.0" font-size="16">100.64.0.0/10. Customer-private</text>
+<text x="56" y="853.0" font-size="16">networks may overlap behind DNAT.</text>
+<text x="56" y="873.0" font-size="16">OPEN [D001]: enforcement mechanism,</text>
+<text x="56" y="893.0" font-size="16">ownership and exact allocations.</text></a></g>
+<g><title>Management floating IP - One FIP per customer project / Neutron router, shared across targets.
+Example only: 100.64.1.10
+Distinct stable external port reservations per target / transport.</title><rect x="520" y="270" width="380" height="220" fill="#e9f6ef" stroke="#39815d" stroke-width="1.5"/>
+<text x="536" y="302" font-size="18" font-weight="700">Management floating IP</text>
+<text x="536" y="330.5" font-size="16">One FIP per customer project / Neutron</text>
+<text x="536" y="350.5" font-size="16">router, shared across targets.</text>
+<text x="536" y="370.5" font-size="16">Example only: 100.64.1.10</text>
+<text x="536" y="390.5" font-size="16">Distinct stable external port</text>
+<text x="536" y="410.5" font-size="16">reservations per target / transport.</text></g>
+<g><title>Scoped Neutron forwarding - Example TCP mappings:
+:22001 -&gt; Linux A:22
+:22002 -&gt; Windows B:22
+:23002 -&gt; Windows B:3389
+External pool 1024-65535; exclusions OPEN.</title><rect x="960" y="270" width="380" height="220" fill="#e9f6ef" stroke="#39815d" stroke-width="1.5"/>
+<text x="976" y="302" font-size="18" font-weight="700">Scoped Neutron forwarding</text>
+<text x="976" y="330.5" font-size="16">Example TCP mappings:</text>
+<text x="976" y="350.5" font-size="16">:22001 -&gt; Linux A:22</text>
+<text x="976" y="370.5" font-size="16">:22002 -&gt; Windows B:22</text>
+<text x="976" y="390.5" font-size="16">:23002 -&gt; Windows B:3389</text>
+<text x="976" y="410.5" font-size="16">External pool 1024-65535; exclusions</text>
+<text x="976" y="430.5" font-size="16">OPEN.</text></g>
+<g><title>Linux / Windows targets - SSH 22; Windows RDP 3389. CA-only SSH trust and pinned target verification. RDP trusted TLS + NLA, listener and firewall managed by target operator.
+OS account model OPEN [D003].</title><a href="../../../decisions/os-account-strategy.md"><rect x="1400" y="270" width="440" height="220" fill="#e9f6ef" stroke="#39815d" stroke-width="1.5"/>
+<text x="1416" y="302" font-size="18" font-weight="700">Linux / Windows targets</text>
+<text x="1416" y="330.5" font-size="16">SSH 22; Windows RDP 3389. CA-only SSH trust</text>
+<text x="1416" y="350.5" font-size="16">and pinned target verification. RDP trusted</text>
+<text x="1416" y="370.5" font-size="16">TLS + NLA, listener and firewall managed by</text>
+<text x="1416" y="390.5" font-size="16">target operator.</text>
+<text x="1416" y="410.5" font-size="16">OS account model OPEN [D003].</text></a></g>
+<g><title>Latch owns scoped lifecycle operations - FIP allocate/release, endpoint reservations and forwarding as grants / cleanup need it. Allocation alone does not authorize forwarding. Keep reservations until safe unenrollment / cleanup.</title><rect x="520" y="550" width="620" height="145" fill="#eaf2ff" stroke="#4672a8" stroke-width="1.5"/>
+<text x="536" y="581" font-size="17" font-weight="700">Latch owns scoped lifecycle operations</text>
+<text x="536" y="608.25" font-size="15">FIP allocate/release, endpoint reservations and forwarding as grants /</text>
+<text x="536" y="627.0" font-size="15">cleanup need it. Allocation alone does not authorize forwarding. Keep</text>
+<text x="536" y="645.75" font-size="15">reservations until safe unenrollment / cleanup.</text></g>
+<g><title>Platform operator owns network / enforcement - External nets, pools, routers, routing, quotas and source enforcement. Latch cannot change platform topology or enforcement policy. Customers cannot self-allocate management FIPs.</title><rect x="1180" y="550" width="660" height="145" fill="#f4f6f8" stroke="#7e8a98" stroke-width="1.5"/>
+<text x="1196" y="581" font-size="17" font-weight="700">Platform operator owns network / enforcement</text>
+<text x="1196" y="608.25" font-size="15">External nets, pools, routers, routing, quotas and source enforcement. Latch</text>
+<text x="1196" y="627.0" font-size="15">cannot change platform topology or enforcement policy. Customers cannot</text>
+<text x="1196" y="645.75" font-size="15">self-allocate management FIPs.</text></g>
+<g><title>Enrolled network device - Gateway -&gt; management IP:22.
+OpenBao leases directory identity; password remains gateway-only. Device uses TACACS+ auth and per-command role checks. No local device account creation.</title><rect x="700" y="865" width="480" height="165" fill="#e9f6ef" stroke="#39815d" stroke-width="1.5"/>
+<text x="716" y="896" font-size="17" font-weight="700">Enrolled network device</text>
+<text x="716" y="923.25" font-size="15">Gateway -&gt; management IP:22.</text>
+<text x="716" y="942.0" font-size="15">OpenBao leases directory identity; password remains</text>
+<text x="716" y="960.75" font-size="15">gateway-only. Device uses TACACS+ auth and per-command</text>
+<text x="716" y="979.5" font-size="15">role checks. No local device account creation.</text></g>
+<g><title>DFW TACACS+ -&gt; DFW OpenLDAP - DEVICE initiates AAA to DFW: 2 active tac_plus-ng (working assumption) / 2 LDAP peers. No regional fallback. Configuration / encryption OPEN [D004/D026].</title><a href="../../../decisions/tacacs-encryption.md"><rect x="1360" y="865" width="480" height="165" fill="#eaf2ff" stroke="#4672a8" stroke-width="1.5"/>
+<text x="1376" y="896" font-size="17" font-weight="700">DFW TACACS+ -&gt; DFW OpenLDAP</text>
+<text x="1376" y="923.25" font-size="15">DEVICE initiates AAA to DFW: 2 active tac_plus-ng</text>
+<text x="1376" y="942.0" font-size="15">(working assumption) / 2 LDAP peers. No regional</text>
+<text x="1376" y="960.75" font-size="15">fallback. Configuration / encryption OPEN [D004/D026].</text></a></g>
+<g><title>Direct SSH
+(no Neutron DNAT) - </title><text x="485" y="890" font-size="15" font-weight="700">Direct SSH</text>
+<text x="485" y="908.75" font-size="15" font-weight="700">(no Neutron DNAT)</text></g>
+<g><title>Device -&gt; DFW AAA - </title><text x="1195" y="881" font-size="14" font-weight="700">Device -&gt; DFW</text>
+<text x="1195" y="898.5" font-size="14" font-weight="700">AAA</text></g>
+<g><title>Other enrolled targets / endpoint lifecycle - Physical / Ironic OS paths require independent validation, including DNAT and external restrictions; VM coverage does not prove physical coverage.
+Replacement server = new enrollment. Same-owner router changes require safe revalidation / endpoint update. Customer transfers OPEN [D002].</title><a href="../../../decisions/certificate-authority-scope.md"><rect x="40" y="1120" width="590" height="260" fill="#f4f6f8" stroke="#7e8a98" stroke-width="1.5"/>
+<text x="56" y="1152" font-size="18" font-weight="700">Other enrolled targets / endpoint lifecycle</text>
+<text x="56" y="1180.5" font-size="16">Physical / Ironic OS paths require independent validation,</text>
+<text x="56" y="1200.5" font-size="16">including DNAT and external restrictions; VM coverage does not</text>
+<text x="56" y="1220.5" font-size="16">prove physical coverage.</text>
+<text x="56" y="1240.5" font-size="16">Replacement server = new enrollment. Same-owner router changes</text>
+<text x="56" y="1260.5" font-size="16">require safe revalidation / endpoint update. Customer transfers</text>
+<text x="56" y="1280.5" font-size="16">OPEN [D002].</text></a></g>
+<g><title>OPEN [D001] | capacity and implementation - Per-project / router endpoint limits, exclusions, scoped service identities and source-enforcement realization. Grow at enrollment within approved limits; on exhaustion refuse new enrollment and alert while preserving existing endpoints.
+Forwarding lifetime includes account cleanup, not grant expiry alone.</title><a href="../../../decisions/network-requirements.md"><rect x="665" y="1120" width="590" height="260" fill="#fff3d6" stroke="#b77c16" stroke-width="1.5" stroke-dasharray="6 3"/>
+<text x="681" y="1152" font-size="18" font-weight="700">OPEN [D001] | capacity and implementation</text>
+<text x="681" y="1180.5" font-size="16">Per-project / router endpoint limits, exclusions, scoped</text>
+<text x="681" y="1200.5" font-size="16">service identities and source-enforcement realization. Grow at</text>
+<text x="681" y="1220.5" font-size="16">enrollment within approved limits; on exhaustion refuse new</text>
+<text x="681" y="1240.5" font-size="16">enrollment and alert while preserving existing endpoints.</text>
+<text x="681" y="1260.5" font-size="16">Forwarding lifetime includes account cleanup, not grant expiry</text>
+<text x="681" y="1280.5" font-size="16">alone.</text></a></g>
+<g><title>DEFERRED / OPEN [D018/D019] | Kubernetes targets - Kubernetes hosting of Latch is accepted. Production target-access integration is distinct: Cloud Environments credential retrieval / refresh is deferred; upstream connection IP vs verified hostname unresolved. No selected production Neutron path or TLS bypass.</title><a href="../../../decisions/kubernetes-upstream-addressing.md"><rect x="1290" y="1120" width="590" height="260" fill="#fff3d6" stroke="#b77c16" stroke-width="1.5" stroke-dasharray="6 3"/>
+<text x="1306" y="1152" font-size="18" font-weight="700">DEFERRED / OPEN [D018/D019] | Kubernetes targets</text>
+<text x="1306" y="1180.5" font-size="16">Kubernetes hosting of Latch is accepted. Production</text>
+<text x="1306" y="1200.5" font-size="16">target-access integration is distinct: Cloud Environments</text>
+<text x="1306" y="1220.5" font-size="16">credential retrieval / refresh is deferred; upstream connection</text>
+<text x="1306" y="1240.5" font-size="16">IP vs verified hostname unresolved. No selected production</text>
+<text x="1306" y="1260.5" font-size="16">Neutron path or TLS bypass.</text></a></g>
+<g><title>Regional target connectivity | routing and ownership - </title><text x="40" y="57" font-size="29" font-weight="700">Regional target connectivity | routing and ownership</text></g>
+<g><title>Every gateway group serves its own region. Example IPs/ports below are illustrative reservations, not assigned production addresses.
+BLUE: control / authority   |   GREEN: session path   |   PURPLE: storage / recordings   |   AMBER DASHED: open / deferred work   |   RED: required guardrail - </title><text x="40" y="105" font-size="15" font-weight="700">Every gateway group serves its own region. Example IPs/ports below are illustrative reservations, not assigned production addresses.</text>
+<text x="40" y="123.75" font-size="15" font-weight="700">BLUE: control / authority   |   GREEN: session path   |   PURPLE: storage / recordings   |   AMBER DASHED: open / deferred work   |   RED: required guardrail</text></g>
+<g><title>03 / 08  |  DESIGN BASELINE - NOT DEPLOYED / VALIDATED  |  2026-12-13  |  Sources: Target management network; OpenStack network / ownership matrix; D001-D005/D016/D018/D019/D025/D026 - </title><text x="40" y="1429" font-size="12" font-weight="700">03 / 08  |  DESIGN BASELINE - NOT DEPLOYED / VALIDATED  |  2026-12-13  |  Sources: Target management network; OpenStack network / ownership matrix; D001-D005/D016/D018/D019/D025/D026</text></g>
+</g>
+</svg>

@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1790" viewBox="0 0 1920 1790">
+<title>Network architecture | boundaries and permitted flows</title>
+<desc>Logical policy boundaries; concrete subnets, endpoint publication, enforcement owners and listeners remain implementation work [D001/D016]. This is a design baseline, not a built or validated production environment.</desc>
+<defs>
+<marker id="arrow-control" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#4672a8"/></marker>
+<marker id="arrow-session" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#39815d"/></marker>
+<marker id="arrow-storage" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#8063a9"/></marker>
+<marker id="arrow-open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#b77c16"/></marker>
+<marker id="arrow-guard" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#b55249"/></marker>
+<marker id="arrow-neutral" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#7e8a98"/></marker>
+</defs>
+<rect width="1920" height="1790" fill="white"/>
+<g font-family="Arial, sans-serif" fill="#172b42">
+<polyline points="400,322.5 480,322.5" fill="none" stroke="#39815d" stroke-width="2" marker-end="url(#arrow-session)"/>
+<g><title>Approved actor networks - Corporate / VPN / private automation. Reach private API and all regional actor entry points; grants restrict target access.</title><rect x="40" y="210" width="360" height="225" fill="#f4f6f8" stroke="#7e8a98" stroke-width="1.5"/>
+<text x="56" y="242" font-size="18" font-weight="700">Approved actor networks</text>
+<text x="56" y="270.5" font-size="16">Corporate / VPN / private automation.</text>
+<text x="56" y="290.5" font-size="16">Reach private API and all regional</text>
+<text x="56" y="310.5" font-size="16">actor entry points; grants restrict</text>
+<text x="56" y="330.5" font-size="16">target access.</text></g>
+<g><title>Gateway ingress subnets - Dedicated private ingress subnets in every region. Actor SSH 22 / RDP 3389. HTTPS 443 to DFW API. No Control service access.</title><rect x="480" y="210" width="410" height="225" fill="#e9f6ef" stroke="#39815d" stroke-width="1.5"/>
+<text x="496" y="242" font-size="18" font-weight="700">Gateway ingress subnets</text>
+<text x="496" y="270.5" font-size="16">Dedicated private ingress subnets in every</text>
+<text x="496" y="290.5" font-size="16">region. Actor SSH 22 / RDP 3389. HTTPS 443</text>
+<text x="496" y="310.5" font-size="16">to DFW API. No Control service access.</text></g>
+<g><title>Control network - Dedicated routed DFW + regional subnets. DFW hub; no regional-to-regional Control or DFW transit. Database lives here.</title><rect x="980" y="210" width="420" height="225" fill="#eaf2ff" stroke="#4672a8" stroke-width="1.5"/>
+<text x="996" y="242" font-size="18" font-weight="700">Control network</text>
+<text x="996" y="270.5" font-size="16">Dedicated routed DFW + regional subnets. DFW</text>
+<text x="996" y="290.5" font-size="16">hub; no regional-to-regional Control or DFW</text>
+<text x="996" y="310.5" font-size="16">transit. Database lives here.</text></g>
+<g><title>Target-facing boundary - Stable regional egress -&gt; own-region management endpoints. Separate OS / device destination policies; no mandatory per-customer gateways.</title><rect x="1490" y="210" width="390" height="225" fill="#e9f6ef" stroke="#39815d" stroke-width="1.5"/>
+<text x="1506" y="242" font-size="18" font-weight="700">Target-facing boundary</text>
+<text x="1506" y="270.5" font-size="16">Stable regional egress -&gt; own-region</text>
+<text x="1506" y="290.5" font-size="16">management endpoints. Separate OS /</text>
+<text x="1506" y="310.5" font-size="16">device destination policies; no</text>
+<text x="1506" y="330.5" font-size="16">mandatory per-customer gateways.</text></g>
+<g><title>PERMITTED FLOW REGISTER | directions denote initiators; replies are implicit. No additional lateral access is implied. - </title><text x="40" y="492" font-size="17" font-weight="700">PERMITTED FLOW REGISTER | directions denote initiators; replies are implicit. No additional lateral access is implied.</text></g>
+<g><title>F01 | Actors -&gt; DFW API / regional ingress - Private HTTPS 443 / SSH 22 / RDP 3389. No actor access to Control, admin, pod or node endpoints.</title><rect x="40" y="540" width="900" height="90" fill="#e9f6ef" stroke="#39815d" stroke-width="1.5"/>
+<text x="56" y="570" font-size="16" font-weight="700">F01 | Actors -&gt; DFW API / regional ingress</text>
+<text x="56" y="596.0" font-size="14">Private HTTPS 443 / SSH 22 / RDP 3389. No actor access to Control, admin, pod or node endpoints.</text></g>
+<g><title>F02 | DFW API -&gt; identity / provider services - Verified HTTPS to Microsoft Entra ID and scoped regional OpenStack Identity / Nova / Neutron APIs. Exact endpoint list OPEN.</title><rect x="980" y="540" width="900" height="90" fill="#eaf2ff" stroke="#4672a8" stroke-width="1.5"/>
+<text x="996" y="570" font-size="16" font-weight="700">F02 | DFW API -&gt; identity / provider services</text>
+<text x="996" y="596.0" font-size="14">Verified HTTPS to Microsoft Entra ID and scoped regional OpenStack Identity / Nova / Neutron APIs. Exact</text>
+<text x="996" y="613.5" font-size="14">endpoint list OPEN.</text></g>
+<g><title>F03 | DFW orchestration -&gt; regional gateways - Restricted gateway administration HTTPS and management SSH. Separate management vs actor admission; listener/source policy OPEN.</title><rect x="40" y="641" width="900" height="90" fill="#eaf2ff" stroke="#4672a8" stroke-width="1.5"/>
+<text x="56" y="671" font-size="16" font-weight="700">F03 | DFW orchestration -&gt; regional gateways</text>
+<text x="56" y="697.0" font-size="14">Restricted gateway administration HTTPS and management SSH. Separate management vs actor admission;</text>
+<text x="56" y="714.5" font-size="14">listener/source policy OPEN.</text></g>
+<g><title>F04 | API + regional gateways -&gt; DFW PostgreSQL - Verified TLS, dedicated Latch or per-regional-group DB credentials. Production listener and endpoint failover OPEN [D015].</title><rect x="980" y="641" width="900" height="90" fill="#f2edfb" stroke="#8063a9" stroke-width="1.5"/>
+<text x="996" y="671" font-size="16" font-weight="700">F04 | API + regional gateways -&gt; DFW PostgreSQL</text>
+<text x="996" y="697.0" font-size="14">Verified TLS, dedicated Latch or per-regional-group DB credentials. Production listener and endpoint failover</text>
+<text x="996" y="714.5" font-size="14">OPEN [D015].</text></g>
+<g><title>F05 | Authorized workloads -&gt; DFW OpenBao - Verified HTTPS; scoped Kubernetes auth, Agent secret delivery and direct signing/lease APIs. Endpoint / rotation integration OPEN [D023].</title><rect x="40" y="742" width="900" height="90" fill="#eaf2ff" stroke="#4672a8" stroke-width="1.5"/>
+<text x="56" y="772" font-size="16" font-weight="700">F05 | Authorized workloads -&gt; DFW OpenBao</text>
+<text x="56" y="798.0" font-size="14">Verified HTTPS; scoped Kubernetes auth, Agent secret delivery and direct signing/lease APIs. Endpoint / rotation</text>
+<text x="56" y="815.5" font-size="14">integration OPEN [D023].</text></g>
+<g><title>F06 | OpenBao -&gt; Latch hosting APIs - TokenReview for DFW / regional Latch hosting workloads only; excludes customer clusters. Verified HTTPS; endpoints / reviewer refresh OPEN [D023].</title><rect x="980" y="742" width="900" height="90" fill="#eaf2ff" stroke="#4672a8" stroke-width="1.5"/>
+<text x="996" y="772" font-size="16" font-weight="700">F06 | OpenBao -&gt; Latch hosting APIs</text>
+<text x="996" y="798.0" font-size="14">TokenReview for DFW / regional Latch hosting workloads only; excludes customer clusters. Verified HTTPS;</text>
+<text x="996" y="815.5" font-size="14">endpoints / reviewer refresh OPEN [D023].</text></g>
+<g><title>F07 | Enrolled devices -&gt; DFW TACACS+ - Devices initiate AAA. All inter-datacenter traffic encrypted with authenticated peers and integrity; native TLS vs encrypted network OPEN [D026].</title><rect x="40" y="843" width="900" height="90" fill="#eaf2ff" stroke="#4672a8" stroke-width="1.5"/>
+<text x="56" y="873" font-size="16" font-weight="700">F07 | Enrolled devices -&gt; DFW TACACS+</text>
+<text x="56" y="899.0" font-size="14">Devices initiate AAA. All inter-datacenter traffic encrypted with authenticated peers and integrity; native TLS</text>
+<text x="56" y="916.5" font-size="14">vs encrypted network OPEN [D026].</text></g>
+<g><title>F08 | DFW TACACS+ -&gt; DFW OpenLDAP - Restricted directory lookup / authentication over verified encrypted LDAP. LDAPS vs StartTLS and failover endpoints OPEN [D025].</title><rect x="980" y="843" width="900" height="90" fill="#eaf2ff" stroke="#4672a8" stroke-width="1.5"/>
+<text x="996" y="873" font-size="16" font-weight="700">F08 | DFW TACACS+ -&gt; DFW OpenLDAP</text>
+<text x="996" y="899.0" font-size="14">Restricted directory lookup / authentication over verified encrypted LDAP. LDAPS vs StartTLS and failover</text>
+<text x="996" y="916.5" font-size="14">endpoints OPEN [D025].</text></g>
+<g><title>F09 | OpenBao -&gt; DFW OpenLDAP - Scoped temporary device-account lifecycle. LDAP replication stays within DFW; stale / isolated replicas must be excluded [D025].</title><rect x="40" y="944" width="900" height="90" fill="#eaf2ff" stroke="#4672a8" stroke-width="1.5"/>
+<text x="56" y="974" font-size="16" font-weight="700">F09 | OpenBao -&gt; DFW OpenLDAP</text>
+<text x="56" y="1000.0" font-size="14">Scoped temporary device-account lifecycle. LDAP replication stays within DFW; stale / isolated replicas must be</text>
+<text x="56" y="1017.5" font-size="14">excluded [D025].</text></g>
+<g><title>F10 | Regional gateways -&gt; own-region targets - SSH 22 / RDP 3389, or explicit per-target nonstandard exceptions. OpenStack uses reserved external DNAT ports; see page 03.</title><rect x="980" y="944" width="900" height="90" fill="#e9f6ef" stroke="#39815d" stroke-width="1.5"/>
+<text x="996" y="974" font-size="16" font-weight="700">F10 | Regional gateways -&gt; own-region targets</text>
+<text x="996" y="1000.0" font-size="14">SSH 22 / RDP 3389, or explicit per-target nonstandard exceptions. OpenStack uses reserved external DNAT ports;</text>
+<text x="996" y="1017.5" font-size="14">see page 03.</text></g>
+<g><title>F11 | Workloads -&gt; AWS S3 / STS / KMS - Controlled HTTPS 443 egress, scoped workload roles. Regional recordings direct to S3; DFW backup and authorized playback paths separate.</title><rect x="40" y="1045" width="900" height="90" fill="#f2edfb" stroke="#8063a9" stroke-width="1.5"/>
+<text x="56" y="1075" font-size="16" font-weight="700">F11 | Workloads -&gt; AWS S3 / STS / KMS</text>
+<text x="56" y="1101.0" font-size="14">Controlled HTTPS 443 egress, scoped workload roles. Regional recordings direct to S3; DFW backup and authorized</text>
+<text x="56" y="1118.5" font-size="14">playback paths separate.</text></g>
+<g><title>F12 | Clusters -&gt; approved local infrastructure - Regional HA DNS and time services; not solely DFW-dependent. Allowlisted HTTPS repositories. General Internet egress is not permitted.</title><rect x="980" y="1045" width="900" height="90" fill="#f4f6f8" stroke="#7e8a98" stroke-width="1.5"/>
+<text x="996" y="1075" font-size="16" font-weight="700">F12 | Clusters -&gt; approved local infrastructure</text>
+<text x="996" y="1101.0" font-size="14">Regional HA DNS and time services; not solely DFW-dependent. Allowlisted HTTPS repositories. General Internet</text>
+<text x="996" y="1118.5" font-size="14">egress is not permitted.</text></g>
+<g><title>F13 | Warpgate -&gt; customer Kubernetes API - Verified HTTPS; upstream cluster token and per-grant impersonation for proxied user requests. Separate from hosting-cluster TokenReview.</title><rect x="40" y="1146" width="900" height="90" fill="#e9f6ef" stroke="#39815d" stroke-width="1.5"/>
+<text x="56" y="1176" font-size="16" font-weight="700">F13 | Warpgate -&gt; customer Kubernetes API</text>
+<text x="56" y="1202.0" font-size="14">Verified HTTPS; upstream cluster token and per-grant impersonation for proxied user requests. Separate from</text>
+<text x="56" y="1219.5" font-size="14">hosting-cluster TokenReview.</text></g>
+<g><title>F14 | Latch controller -&gt; customer Kubernetes API - Verified HTTPS; create and remove per-grant RBAC bindings. Customer-cluster access does not use OpenBao TokenReview.</title><rect x="980" y="1146" width="900" height="90" fill="#eaf2ff" stroke="#4672a8" stroke-width="1.5"/>
+<text x="996" y="1176" font-size="16" font-weight="700">F14 | Latch controller -&gt; customer Kubernetes API</text>
+<text x="996" y="1202.0" font-size="14">Verified HTTPS; create and remove per-grant RBAC bindings. Customer-cluster access does not use OpenBao</text>
+<text x="996" y="1219.5" font-size="14">TokenReview.</text></g>
+<g><title>F15 | Latch -&gt; OpenStack / Nautobot inventory - Resolve server / device RRNs on demand over verified HTTPS. Validate identity, CMS account, region and endpoint; no inventory mirror. See D029.</title><rect x="40" y="1247" width="900" height="90" fill="#eaf2ff" stroke="#4672a8" stroke-width="1.5"/>
+<text x="56" y="1277" font-size="16" font-weight="700">F15 | Latch -&gt; OpenStack / Nautobot inventory</text>
+<text x="56" y="1303.0" font-size="14">Resolve server / device RRNs on demand over verified HTTPS. Validate identity, CMS account, region and endpoint;</text>
+<text x="56" y="1320.5" font-size="14">no inventory mirror. See D029.</text></g>
+<g><title>F16 | Latch -&gt; Cloud Environments - Verified HTTPS for temporary OpenStack session tokens; planned Kubernetes metadata / credential retrieval. Service identity is separate from actor Entra authentication.</title><rect x="980" y="1247" width="900" height="90" fill="#eaf2ff" stroke="#4672a8" stroke-width="1.5"/>
+<text x="996" y="1277" font-size="16" font-weight="700">F16 | Latch -&gt; Cloud Environments</text>
+<text x="996" y="1303.0" font-size="14">Verified HTTPS for temporary OpenStack session tokens; planned Kubernetes metadata / credential retrieval.</text>
+<text x="996" y="1320.5" font-size="14">Service identity is separate from actor Entra authentication.</text></g>
+<g><title>F17 | Nova -&gt; vendor-data service; VM bootstrap - Protected service call for Linux cloud-init + public SSH CA; Nova delivers bootstrap at creation. Windows uses config-drive user data from the shared renderer.</title><rect x="40" y="1348" width="900" height="90" fill="#eaf2ff" stroke="#4672a8" stroke-width="1.5"/>
+<text x="56" y="1378" font-size="16" font-weight="700">F17 | Nova -&gt; vendor-data service; VM bootstrap</text>
+<text x="56" y="1404.0" font-size="14">Protected service call for Linux cloud-init + public SSH CA; Nova delivers bootstrap at creation. Windows uses</text>
+<text x="56" y="1421.5" font-size="14">config-drive user data from the shared renderer.</text></g>
+<g><title>OPEN [D001/D026] | inter-site protection - Mandatory encryption, peer authentication and integrity for every inter-datacenter Control flow, including device AAA. Mechanism, termination points, key lifecycle and HA ownership undecided. No unencrypted fallback.</title><a href="../../../decisions/tacacs-encryption.md"><rect x="40" y="1510" width="590" height="210" fill="#fff3d6" stroke="#b77c16" stroke-width="1.5" stroke-dasharray="6 3"/>
+<text x="56" y="1541" font-size="17" font-weight="700">OPEN [D001/D026] | inter-site protection</text>
+<text x="56" y="1568.25" font-size="15">Mandatory encryption, peer authentication and integrity for every</text>
+<text x="56" y="1587.0" font-size="15">inter-datacenter Control flow, including device AAA. Mechanism,</text>
+<text x="56" y="1605.75" font-size="15">termination points, key lifecycle and HA ownership undecided. No</text>
+<text x="56" y="1624.5" font-size="15">unencrypted fallback.</text></a></g>
+<g><title>OPEN [D001/D016] | implementation - CNI, private load balancers, stable HA egress, IPAM, firewall ownership, source identities, cluster sharing and platform administration entry. No separate State network. No implied VPN / mesh product selection.</title><a href="../../../decisions/kubernetes-networking.md"><rect x="665" y="1510" width="590" height="210" fill="#fff3d6" stroke="#b77c16" stroke-width="1.5" stroke-dasharray="6 3"/>
+<text x="681" y="1541" font-size="17" font-weight="700">OPEN [D001/D016] | implementation</text>
+<text x="681" y="1568.25" font-size="15">CNI, private load balancers, stable HA egress, IPAM, firewall</text>
+<text x="681" y="1587.0" font-size="15">ownership, source identities, cluster sharing and platform</text>
+<text x="681" y="1605.75" font-size="15">administration entry. No separate State network. No implied VPN /</text>
+<text x="681" y="1624.5" font-size="15">mesh product selection.</text></a></g>
+<g><title>OPEN [D017/D021] | supporting services - Telemetry platform, collectors, backend placement and outage behavior. Public AWS OIDC discovery / JWKS hosting only; Kubernetes APIs stay private. Local DNS / time upstreams and placement still require design.</title><a href="../../../decisions/observability-platform.md"><rect x="1290" y="1510" width="590" height="210" fill="#fff3d6" stroke="#b77c16" stroke-width="1.5" stroke-dasharray="6 3"/>
+<text x="1306" y="1541" font-size="17" font-weight="700">OPEN [D017/D021] | supporting services</text>
+<text x="1306" y="1568.25" font-size="15">Telemetry platform, collectors, backend placement and outage</text>
+<text x="1306" y="1587.0" font-size="15">behavior. Public AWS OIDC discovery / JWKS hosting only; Kubernetes</text>
+<text x="1306" y="1605.75" font-size="15">APIs stay private. Local DNS / time upstreams and placement still</text>
+<text x="1306" y="1624.5" font-size="15">require design.</text></a></g>
+<g><title>Network architecture | boundaries and permitted flows - </title><text x="40" y="57" font-size="29" font-weight="700">Network architecture | boundaries and permitted flows</text></g>
+<g><title>Logical policy boundaries; concrete subnets, endpoint publication, enforcement owners and listeners remain implementation work [D001/D016].
+BLUE: control / authority   |   GREEN: session path   |   PURPLE: storage / recordings   |   AMBER DASHED: open / deferred work   |   RED: required guardrail - </title><text x="40" y="105" font-size="15" font-weight="700">Logical policy boundaries; concrete subnets, endpoint publication, enforcement owners and listeners remain implementation work [D001/D016].</text>
+<text x="40" y="123.75" font-size="15" font-weight="700">BLUE: control / authority   |   GREEN: session path   |   PURPLE: storage / recordings   |   AMBER DASHED: open / deferred work   |   RED: required guardrail</text></g>
+<g><title>02 / 08  |  DESIGN BASELINE - NOT DEPLOYED / VALIDATED  |  2026-12-13  |  Sources: Control, Gateway ingress and Target management network documents; D001/D016/D021/D026 - </title><text x="40" y="1759" font-size="12" font-weight="700">02 / 08  |  DESIGN BASELINE - NOT DEPLOYED / VALIDATED  |  2026-12-13  |  Sources: Control, Gateway ingress and Target management network documents; D001/D016/D021/D026</text></g>
+</g>
+</svg>

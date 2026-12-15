@@ -14,7 +14,7 @@ a management floating IP while verifying the API's existing FQDN certificate:
    hostname used for TLS verification and SNI.
 
 This is separate from selecting Kubernetes CNI/load-balancer products in
-the gateway platform and the credential-provider boundary in
+[D016](kubernetes-networking.md) and the credential-provider boundary in
 [D018](kubernetes-cluster-credentials.md). Customer API exposure, supported
 Neutron topology and controller connectivity still require definition.
 

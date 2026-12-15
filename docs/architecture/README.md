@@ -1,8 +1,15 @@
 # Shared architecture
 
 Latch coordinates privileged access from an actor to an operating system or
-network-device target. The intended access model uses **temporary actor-named
-accounts across Linux, Windows and network devices**, scoped to authorized grants.
+network-device target. Actors are Rackspace operators and Rackspace-developed
+applications or automation services. Rackspace customers do not use Latch;
+their environments contain the managed targets. Permissions for the relevant
+CMS account and target govern each actor's access. See the
+[definitions](../definitions/README.md) for the distinction between a CMS account,
+an actor identity and a target login account.
+
+The intended access model uses **temporary actor-named accounts across Linux,
+Windows and network devices**, scoped to authorized grants.
 **Zero standing permissions is a primary goal:** actors should retain no access
 after their grants end. Transport is a separate choice: Linux and network devices
 use SSH; Windows supports SSH and native RDP.
@@ -110,8 +117,8 @@ flowchart TD
     Profiles["Trusted Windows profiles"] --> Vendor
     Profiles --> Render["Same shared Windows renderer: render-user-data.py"]
     Render --> Drive["Nova VM or Ironic node: config-drive user_data"]
-    Drive --> WinBoot["Stock Cloudbase-Init: self-contained SSH/RDP bootstrap"]
-    TLS["Trusted RDP certificate: preinstalled or optional protected PFX delivery"] --> Render
+    Drive --> WinBoot["Stock Cloudbase-Init: SSH bootstrap + RDP readiness checks"]
+    TLS["Externally configured RDP: listener, NLA/TLS, certificate and firewall"] --> WinBoot
     Actor["Actor: human, application or automation"] --> API["Grant API: Identity + inventory policy"]
     API --> Intent["Persist grant intent and expiry"]
     Intent --> Linux["Linux: network path + restricted latch management SSH"]
@@ -156,10 +163,12 @@ Gateway admission credentials are separate. Cleanup logs off that account's
 Windows sessions and deletes it, with API retries and the target sweep as an
 outage backstop. Other grants keep their own accounts. Windows local-account RDP
 requires a password and independently trusted TLS identity; an SSH CA alone
-cannot authenticate RDP. The renderer can optionally deliver a trusted RDP PFX
-and public CA via config-drive user data. That launch artifact contains TLS
-private material and needs secret handling; no SSH CA private key or RDP account
-password is included. Domain controllers are unsupported because this workflow
+cannot authenticate RDP. RDP must already be enabled and correctly configured
+on the Windows target, including its NLA/TLS listener, certificate/private key,
+chain trust and firewall. Bootstrap validates local RDP readiness read-only;
+Latch configures CA-only SSH and manages temporary accounts. Config-drive user
+data contains public configuration, with no certificate private key, passphrase,
+SSH CA private key or RDP account password. Domain controllers are unsupported because this workflow
 requires local accounts. See the [vendor-data contract](../guides/vendor-data.md).
 
 ## Control and session paths
@@ -195,6 +204,7 @@ inventory and guest image pipeline are separate provisioning trust boundaries.
 
 ## Detailed documentation
 
+- [Production topology and diagrams](../production/diagrams/README.md) and [access sequence diagrams](../production/access-sequences.md): intended production placement, traffic flows and grant lifecycles.
 - [Definitions](../definitions/README.md) and [access workflows](../guides/access-workflows.md).
 - [Linux](../guides/server-access.md), [Windows](../guides/windows-access.md) and [network-device](../guides/device-access.md) access.
 - [Vendor data](../guides/vendor-data.md): Nova envelope, Linux/Windows image prerequisites, secrets, first boot and verification.

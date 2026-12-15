@@ -31,7 +31,7 @@ Windows lease records.
 
 The Windows helper and API changes were deployed to `win-server-2025` and the
 running Lima API. Installed helper SHA-256:
-`5b0ec23c21b6a7bf7fea557c9ee9c3a0ca87b6a28ff91da8c0a3a1b1c38c5c84`.
+`7fcf3d903d09764c05a7bd5ef28ceb658075765f5a6e6fd6e422b7c211b18097`.
 
 The running lab gateway is **Warpgate 0.30.2**. The earlier Windows SSH report's
 0.31.1 attribution was incorrect; 0.31.1 was used in the separate Kubernetes
@@ -79,7 +79,7 @@ The targeted Python suite ran **72 tests: 71 passed and one skipped**:
   tests.test_windows_user_data tests.test_gateway_rdp_config tests.test_management_ssh
 ```
 
-The PowerShell account fixture passed **34 checks**:
+The PowerShell account fixture passed **36 checks**:
 
 ```sh
 pwsh -NoProfile -File tests/windows-accounts-tests.ps1
@@ -96,14 +96,13 @@ Internal Identity authentication recovered on December 10: the internal endpoint
 returned HTTP 200 and a fresh authenticated RDP grant was issued. Earlier token
 acquisition attempts had timed out after 65 seconds.
 
-The retry exposed an independent Windows cleanup defect. SSH process enumeration
-queried interactive RDP processes before checking their session ID. A disconnected
-`rdpclip.exe` returned owner-query status 8, leaving the account disabled and the
-grant in `revoking`. The helper now filters service session 0 before owner queries,
-and final RDP release avoids repeating already completed SSH lease cleanup.
-The PowerShell fixture now passes 35 checks, including both regression cases;
-the targeted Python suite still passes 71 tests with one skip. Live deployment
-and recovery are in progress.
+The retry exposed Windows cleanup defects. SSH enumeration queried interactive RDP processes before checking their session ID; a disconnected `rdpclip.exe` returned owner-query status 8. It now filters service session 0 before querying ownership, and final RDP release avoids repeating already completed SSH cleanup. A further live diagnostic caught a service process exiting between enumeration and its CIM owner query. Confirmed exited processes are now skipped; unresolved ownership of an existing process still fails closed.
+
+These fixes are deployed to the running target. Its trusted console confirmed the helper hash above at `2026-12-10T17:48:45.6279893Z`. Windows management operations now allow 90 seconds instead of 35; other targets retain the 35-second timeout. The focused Python management/Windows suite passed 41 tests, and the PowerShell fixture passed 36 checks. The older grants completed cleanup through the normal service before the next desktop attempt.
+
+The native session for grant `495a729e-b309-4a70-bdfb-61cf9c6bcc86` rendered Windows desktop wallpaper and icons before its five-minute lease expired. Desktop command input remains under active verification. A later grant, `73b9f837-899a-44e9-a885-8e8fff4d6a55`, reached profile preparation but expired before a usable shell was established. An overlapping grant attempt exceeded the management deadline.
+
+The host had 24 GiB allocated across the 12 GiB Nova VM, 8 GiB Latch VM and 4 GiB x64 Windows VM, with substantial compression and swap activity. The Latch VM was reduced to 4 GiB and its existing services, gateway route and trust restored. The separate Nova VM was left running. Desktop acceptance is being retried after this resource change.
 
 The black display's cause is unresolved. Continue with a fresh real Identity grant
 to verify a usable desktop, same-SID SSH/RDP overlap, independent live revocation,

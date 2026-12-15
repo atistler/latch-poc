@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1460" viewBox="0 0 1920 1460">
+<title>Availability and recovery | targets, dependencies and gates</title>
+<desc>All RPO/RTO values are accepted design targets, not measured production guarantees. No regional admission fallback or prepared alternate site is implied. This is a design baseline, not a built or validated production environment.</desc>
+<defs>
+<marker id="arrow-control" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#4672a8"/></marker>
+<marker id="arrow-session" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#39815d"/></marker>
+<marker id="arrow-storage" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#8063a9"/></marker>
+<marker id="arrow-open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#b77c16"/></marker>
+<marker id="arrow-guard" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#b55249"/></marker>
+<marker id="arrow-neutral" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#7e8a98"/></marker>
+</defs>
+<rect width="1920" height="1460" fill="white"/>
+<g font-family="Arial, sans-serif" fill="#172b42">
+<g><title>ONE PRIVATE BACKUP BUCKET | us-west-2 | separate from recordings | dedicated backup SSE-KMS key [D024] - </title><rect x="40" y="565" width="1840" height="280" fill="#f2edfb" stroke="#8063a9" fill-opacity="0.35" stroke-width="1"/>
+<text x="56" y="597" font-size="18" font-weight="700">ONE PRIVATE BACKUP BUCKET | us-west-2 | separate from recordings | dedicated backup SSE-KMS key [D024]</text></g>
+<polyline points="335.0,510 335.0,565" fill="none" stroke="#8063a9" stroke-width="2" marker-end="url(#arrow-storage)"/>
+<polyline points="960.0,510 960.0,565" fill="none" stroke="#8063a9" stroke-width="2" marker-end="url(#arrow-storage)"/>
+<polyline points="1585.0,510 1585.0,565" fill="none" stroke="#8063a9" stroke-width="2" marker-end="url(#arrow-storage)"/>
+<g><title>DFW PostgreSQL | 1 primary + 2 standbys [D015] - Separate worker nodes / independent storage. Commit requires primary + &gt;=1 synchronous standby for Latch AND gateway databases.
+Pause writes if synchronous replication or safe promotion cannot be established; no asynchronous fallback.
+OPEN: supported promotion-safety mechanism, storage and application coordination.</title><a href="../../../decisions/gateway-state-postgresql.md"><rect x="40" y="220" width="590" height="290" fill="#f2edfb" stroke="#8063a9" stroke-width="1.5"/>
+<text x="56" y="252" font-size="18" font-weight="700">DFW PostgreSQL | 1 primary + 2 standbys [D015]</text>
+<text x="56" y="280.5" font-size="16">Separate worker nodes / independent storage. Commit requires</text>
+<text x="56" y="300.5" font-size="16">primary + &gt;=1 synchronous standby for Latch AND gateway</text>
+<text x="56" y="320.5" font-size="16">databases.</text>
+<text x="56" y="340.5" font-size="16">Pause writes if synchronous replication or safe promotion</text>
+<text x="56" y="360.5" font-size="16">cannot be established; no asynchronous fallback.</text>
+<text x="56" y="380.5" font-size="16">OPEN: supported promotion-safety mechanism, storage and</text>
+<text x="56" y="400.5" font-size="16">application coordination.</text></a></g>
+<g><title>DFW OpenBao | 3 Raft voters [D020] - Separate workers / independent encrypted volumes. Two-member quorum tolerates one member failure. AWS KMS auto-unseal using separate seal key.
+3-of-5 recovery shares: independent custody and DFW-loss availability required.
+OPEN: custodians, key / identity controls, storage and failure validation.</title><a href="../../../decisions/openbao-ha-recovery.md"><rect x="665" y="220" width="590" height="290" fill="#eaf2ff" stroke="#4672a8" stroke-width="1.5"/>
+<text x="681" y="252" font-size="18" font-weight="700">DFW OpenBao | 3 Raft voters [D020]</text>
+<text x="681" y="280.5" font-size="16">Separate workers / independent encrypted volumes. Two-member</text>
+<text x="681" y="300.5" font-size="16">quorum tolerates one member failure. AWS KMS auto-unseal using</text>
+<text x="681" y="320.5" font-size="16">separate seal key.</text>
+<text x="681" y="340.5" font-size="16">3-of-5 recovery shares: independent custody and DFW-loss</text>
+<text x="681" y="360.5" font-size="16">availability required.</text>
+<text x="681" y="380.5" font-size="16">OPEN: custodians, key / identity controls, storage and failure</text>
+<text x="681" y="400.5" font-size="16">validation.</text></a></g>
+<g><title>DFW device AAA | 2 TACACS+ + 2 LDAP [D025] - Two active tac_plus-ng services (working assumption) and active-active OpenLDAP peers on separate workers; LDAP independent encrypted volumes.
+Exclude stale / isolated peers, enforce account expiry independently.
+OPEN: replication / partition eligibility policy, endpoint publication, encryption and configuration.</title><a href="../../../decisions/device-aaa-ha.md"><rect x="1290" y="220" width="590" height="290" fill="#eaf2ff" stroke="#4672a8" stroke-width="1.5"/>
+<text x="1306" y="252" font-size="18" font-weight="700">DFW device AAA | 2 TACACS+ + 2 LDAP [D025]</text>
+<text x="1306" y="280.5" font-size="16">Two active tac_plus-ng services (working assumption) and</text>
+<text x="1306" y="300.5" font-size="16">active-active OpenLDAP peers on separate workers; LDAP</text>
+<text x="1306" y="320.5" font-size="16">independent encrypted volumes.</text>
+<text x="1306" y="340.5" font-size="16">Exclude stale / isolated peers, enforce account expiry</text>
+<text x="1306" y="360.5" font-size="16">independently.</text>
+<text x="1306" y="380.5" font-size="16">OPEN: replication / partition eligibility policy, endpoint</text>
+<text x="1306" y="400.5" font-size="16">publication, encryption and configuration.</text></a></g>
+<g><title>PostgreSQL backup scope - Daily physical base backup + continuous WAL; 35-day PITR window. Separate prefix / credentials. Continue writes and alert on archive lag: restore RPO may exceed target.</title><rect x="75" y="625" width="520" height="170" fill="#f2edfb" stroke="#8063a9" stroke-width="1.5"/>
+<text x="91" y="657" font-size="18" font-weight="700">PostgreSQL backup scope</text>
+<text x="91" y="685.5" font-size="16">Daily physical base backup + continuous WAL; 35-day</text>
+<text x="91" y="705.5" font-size="16">PITR window. Separate prefix / credentials. Continue</text>
+<text x="91" y="725.5" font-size="16">writes and alert on archive lag: restore RPO may exceed</text>
+<text x="91" y="745.5" font-size="16">target.</text></g>
+<g><title>OpenBao backup scope - Snapshot every 5 minutes, 35-day retention. Dedicated prefix / credentials. Continue operations and alert during snapshot lag; recovery loss may exceed target.</title><rect x="700" y="625" width="520" height="170" fill="#f2edfb" stroke="#8063a9" stroke-width="1.5"/>
+<text x="716" y="657" font-size="18" font-weight="700">OpenBao backup scope</text>
+<text x="716" y="685.5" font-size="16">Snapshot every 5 minutes, 35-day retention. Dedicated</text>
+<text x="716" y="705.5" font-size="16">prefix / credentials. Continue operations and alert</text>
+<text x="716" y="725.5" font-size="16">during snapshot lag; recovery loss may exceed target.</text></g>
+<g><title>LDAP backup scope [D027] - Full backup every 5 minutes + pre-change copies, 35-day retention. Dedicated prefix / credentials. Continue operations and alert on lag. Quarterly restore exercises.</title><a href="../../../decisions/ldap-backup-recovery.md"><rect x="1325" y="625" width="520" height="170" fill="#f2edfb" stroke="#8063a9" stroke-width="1.5"/>
+<text x="1341" y="657" font-size="18" font-weight="700">LDAP backup scope [D027]</text>
+<text x="1341" y="685.5" font-size="16">Full backup every 5 minutes + pre-change copies, 35-day</text>
+<text x="1341" y="705.5" font-size="16">retention. Dedicated prefix / credentials. Continue</text>
+<text x="1341" y="725.5" font-size="16">operations and alert on lag. Quarterly restore</text>
+<text x="1341" y="745.5" font-size="16">exercises.</text></a></g>
+<g><title>PostgreSQL recovery targets - Covered node failure:
+RPO 0 acknowledged writes / RTO 5 min.
+S3 restore with DFW usable:
+RPO 5 min / RTO 1 hour.
+Archive lag may exceed restore RPO; local synchronous safety still applies.</title><rect x="40" y="900" width="430" height="275" fill="#f2edfb" stroke="#8063a9" stroke-width="1.5"/>
+<text x="56" y="931" font-size="17" font-weight="700">PostgreSQL recovery targets</text>
+<text x="56" y="958.25" font-size="15">Covered node failure:</text>
+<text x="56" y="977.0" font-size="15">RPO 0 acknowledged writes / RTO 5 min.</text>
+<text x="56" y="995.75" font-size="15">S3 restore with DFW usable:</text>
+<text x="56" y="1014.5" font-size="15">RPO 5 min / RTO 1 hour.</text>
+<text x="56" y="1033.25" font-size="15">Archive lag may exceed restore RPO; local</text>
+<text x="56" y="1052.0" font-size="15">synchronous safety still applies.</text></g>
+<g><title>OpenBao recovery targets - Covered node failure with quorum:
+RPO 0 acknowledged writes / RTO 5 min.
+Snapshot restore with DFW usable:
+RPO 15 min / RTO 1 hour.
+Backup lag may exceed snapshot RPO.</title><rect x="510" y="900" width="430" height="275" fill="#eaf2ff" stroke="#4672a8" stroke-width="1.5"/>
+<text x="526" y="931" font-size="17" font-weight="700">OpenBao recovery targets</text>
+<text x="526" y="958.25" font-size="15">Covered node failure with quorum:</text>
+<text x="526" y="977.0" font-size="15">RPO 0 acknowledged writes / RTO 5 min.</text>
+<text x="526" y="995.75" font-size="15">Snapshot restore with DFW usable:</text>
+<text x="526" y="1014.5" font-size="15">RPO 15 min / RTO 1 hour.</text>
+<text x="526" y="1033.25" font-size="15">Backup lag may exceed snapshot RPO.</text></g>
+<g><title>LDAP recovery targets - Eligible surviving peer:
+RTO 5 min; no zero-loss guarantee.
+Backup restore with DFW usable:
+RPO 15 min / RTO 1 hour.
+Reconcile directory before reopening AAA; lag may exceed backup RPO.</title><rect x="980" y="900" width="430" height="275" fill="#eaf2ff" stroke="#4672a8" stroke-width="1.5"/>
+<text x="996" y="931" font-size="17" font-weight="700">LDAP recovery targets</text>
+<text x="996" y="958.25" font-size="15">Eligible surviving peer:</text>
+<text x="996" y="977.0" font-size="15">RTO 5 min; no zero-loss guarantee.</text>
+<text x="996" y="995.75" font-size="15">Backup restore with DFW usable:</text>
+<text x="996" y="1014.5" font-size="15">RPO 15 min / RTO 1 hour.</text>
+<text x="996" y="1033.25" font-size="15">Reconcile directory before reopening AAA; lag</text>
+<text x="996" y="1052.0" font-size="15">may exceed backup RPO.</text></g>
+<g><title>Recording is a separate durability gate - SSH and RDP: &lt;=5 sec trailing loss for abrupt gateway/node failure.
+OPEN [D010]: crash-safe storage, enforcement and recovery testing. Scratch + upload at session end is insufficient alone. Site-loss recording RPO still OPEN.</title><a href="../../../decisions/mandatory-recording.md"><rect x="1450" y="900" width="430" height="275" fill="#fff3d6" stroke="#b77c16" stroke-width="1.5" stroke-dasharray="6 3"/>
+<text x="1466" y="931" font-size="17" font-weight="700">Recording is a separate durability gate</text>
+<text x="1466" y="958.25" font-size="15">SSH and RDP: &lt;=5 sec trailing loss for abrupt</text>
+<text x="1466" y="977.0" font-size="15">gateway/node failure.</text>
+<text x="1466" y="995.75" font-size="15">OPEN [D010]: crash-safe storage, enforcement and</text>
+<text x="1466" y="1014.5" font-size="15">recovery testing. Scratch + upload at session</text>
+<text x="1466" y="1033.25" font-size="15">end is insufficient alone. Site-loss recording</text>
+<text x="1466" y="1052.0" font-size="15">RPO still OPEN.</text></a></g>
+<g><title>DFW site loss [D007] | safe control plane within 24 hours - OPEN: recovery location, prepared capacity, connectivity to every region and independent AWS/KMS / recovery-share access. us-west-2 dependence accepted; no initial AWS cross-region recovery. PostgreSQL target RPO 5 min, subject to archive-lag exception.</title><a href="../../../decisions/management-site-recovery.md"><rect x="40" y="1230" width="900" height="165" fill="#fff3d6" stroke="#b77c16" stroke-width="1.5" stroke-dasharray="6 3"/>
+<text x="56" y="1261" font-size="17" font-weight="700">DFW site loss [D007] | safe control plane within 24 hours</text>
+<text x="56" y="1288.25" font-size="15">OPEN: recovery location, prepared capacity, connectivity to every region and independent AWS/KMS /</text>
+<text x="56" y="1307.0" font-size="15">recovery-share access. us-west-2 dependence accepted; no initial AWS cross-region recovery. PostgreSQL</text>
+<text x="56" y="1325.75" font-size="15">target RPO 5 min, subject to archive-lag exception.</text></a></g>
+<g><title>Recovery gate | do not resurrect permissions - PostgreSQL, OpenBao and LDAP restores are not atomic. Reconcile expired / revoked grants and uncertain accounts before reopening access. Fail closed / reprovision when validity cannot be established. Existing-session isolation behavior and best-effort closure remain unvalidated.</title><rect x="980" y="1230" width="900" height="165" fill="#fff0ee" stroke="#b55249" stroke-width="1.5"/>
+<text x="996" y="1261" font-size="17" font-weight="700">Recovery gate | do not resurrect permissions</text>
+<text x="996" y="1288.25" font-size="15">PostgreSQL, OpenBao and LDAP restores are not atomic. Reconcile expired / revoked grants and uncertain</text>
+<text x="996" y="1307.0" font-size="15">accounts before reopening access. Fail closed / reprovision when validity cannot be established.</text>
+<text x="996" y="1325.75" font-size="15">Existing-session isolation behavior and best-effort closure remain unvalidated.</text></g>
+<g><title>Availability and recovery | targets, dependencies and gates - </title><text x="40" y="57" font-size="29" font-weight="700">Availability and recovery | targets, dependencies and gates</text></g>
+<g><title>All RPO/RTO values are accepted design targets, not measured production guarantees. No regional admission fallback or prepared alternate site is implied.
+BLUE: control / authority   |   GREEN: session path   |   PURPLE: storage / recordings   |   AMBER DASHED: open / deferred work   |   RED: required guardrail - </title><text x="40" y="105" font-size="15" font-weight="700">All RPO/RTO values are accepted design targets, not measured production guarantees. No regional admission fallback or prepared alternate site is implied.</text>
+<text x="40" y="123.75" font-size="15" font-weight="700">BLUE: control / authority   |   GREEN: session path   |   PURPLE: storage / recordings   |   AMBER DASHED: open / deferred work   |   RED: required guardrail</text></g>
+<g><title>05 / 08  |  DESIGN BASELINE - NOT DEPLOYED / VALIDATED  |  2026-12-13  |  Sources: Database recovery; D007/D010/D013/D015/D020-D027 - </title><text x="40" y="1429" font-size="12" font-weight="700">05 / 08  |  DESIGN BASELINE - NOT DEPLOYED / VALIDATED  |  2026-12-13  |  Sources: Database recovery; D007/D010/D013/D015/D020-D027</text></g>
+</g>
+</svg>

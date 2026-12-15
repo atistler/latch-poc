@@ -1,9 +1,18 @@
 # D012: Durability of acknowledged access and policy changes
 
-Status: **Accepted** on 2026-12-07. Production requirement only; replication,
-safe failover and failure behavior have not been implemented or validated.
+Status: **Superseded** on 2026-12-07 by
+[D014](centralized-control-plane.md), after acceptance earlier that day.
+The centralized DFW topology does not establish zero loss of acknowledged state
+after destruction of DFW. [D007](management-site-recovery.md) now records an
+accepted five-minute PostgreSQL site-loss RPO target, with continued writes and
+alerts during S3 archive lag and potentially greater data loss during disruption.
+This cross-site durability contract was
+never implemented or validated.
 
-## Decision and scope
+The sections below preserve the former decision. Its cross-site commit and
+write-pause requirements are not active requirements for the DFW baseline.
+
+## Former decision and scope
 
 Require **zero loss of acknowledged grant, revocation and policy changes**
 after failure of any one management datacenter: recovery point objective (RPO)
@@ -27,9 +36,10 @@ of state-changing requests when both cannot be maintained.
   revocation.
 
 The guarantee applies to acknowledged records, not instantaneous enforcement on
-gateways or targets. Define revocation propagation, maximum authorization
-staleness and disconnected-session behavior separately. Durable acknowledgement
-must not be presented as confirmation that all target-side cleanup has finished.
+gateways or targets. [D013](revocation-enforcement.md) selects best-effort
+session closure with retries and no guaranteed termination deadline.
+Durable acknowledgement must not be presented
+as confirmation that all target-side cleanup has finished.
 
 ## Rationale and limits
 
@@ -41,10 +51,11 @@ This decision does not select a database, replication protocol, active-active
 writes or recovery time. It does not establish zero loss after simultaneous
 multi-site failure, corruption or compromise; those require a separate disaster
 recovery design. Recording loss limits and other state classes retain their
-separate requirements. Existing sessions, reconnects and reads during isolation
-still require an explicit authorization-freshness policy.
+separate requirements. D013 covers active-session revocation; new admissions,
+reconnects and reads during isolation still require an explicit
+authorization-freshness policy.
 
-## Implementation and validation follow-up
+## Historical implementation and validation follow-up
 
 - Inventory every authoritative store and code path that acknowledges grant,
   revocation or policy updates, including background workers. Apply this

@@ -3,8 +3,15 @@
 Latch is a privileged access management (PAM) solution for Windows and Linux
 operating systems and network devices. It aims to provide temporary, controlled
 access over SSH and RDP, with recorded sessions and automatic cleanup. Actors
-can be humans, applications or automation; targets can be network devices or
-operating systems running on physical servers or virtual machines.
+are Rackspace operators, Rackspace-developed applications or automation;
+targets can be network devices or operating systems running on physical
+servers or virtual machines.
+
+Rackspace customers do not use Latch. A **customer environment** is the managed
+infrastructure, and a **CMS account** is its ownership and authorization boundary.
+Latch checks the Rackspace actor's permissions for that CMS account and target;
+recording review and export require separate permissions. A CMS account is
+distinct from an actor identity and an OS/device login account.
 
 **Zero standing permissions is a primary goal of Latch.** Access should exist
 only while an authorized grant is valid. The current implementation still has
@@ -35,7 +42,8 @@ and [lab command reference](lab/commands.md).
 
 ## How access works
 
-An **actor** is a human Racker, application or automation requesting access.
+An **actor** is a Rackspace operator (Racker), Rackspace-developed application or
+automation service requesting access.
 Current authentication accepts only internal Racker tokens. An authenticated actor
 requests a grant for an authorized **target**, transport, policy and duration,
 then connects using the returned grant ID. A target is a network device or an
@@ -100,8 +108,8 @@ This repository builds a local lab for testing these workflows end to end. Its
 default environment runs OpenStack in an ARM64 Linux VM managed by Lima on an
 Apple Silicon Mac, with separate containers for the gateway, APIs and supporting
 services. Network-device access includes routed device management,
-freeRouter, TACACS+ and the LDAP credential services. The POC uses tac_plus-ng
-as a local substitute for the intended production Cisco ISE integration; see
+freeRouter, TACACS+ and the LDAP credential services. The POC uses tac_plus-ng,
+which is also the working TACACS+ choice for production planning; see
 [production AAA direction](lab/network-device-lab.md#production-aaa-direction).
 
 The broader server access model includes physical servers. The implemented
@@ -142,6 +150,7 @@ unresolved choices recorded in [decisions requiring follow-up](decisions/README.
 | Build the local lab | [Getting started](lab/getting-started.md) |
 | Request a grant and connect to a server | [Server access](guides/server-access.md) |
 | Request Windows SSH or native RDP access | [Windows access](guides/windows-access.md) |
+| Request Kubernetes access | [Kubernetes access](guides/kubernetes-access.md) |
 | Integrate Linux and Windows provisioning | [Vendor data](guides/vendor-data.md) |
 | Request a grant and connect to a network device | [Network-device access](guides/device-access.md) |
 | Set up the local network-device target | [Network-device lab](lab/network-device-lab.md) |
@@ -159,10 +168,19 @@ unresolved choices recorded in [decisions requiring follow-up](decisions/README.
 throughout the documentation, including actors, targets, accounts, transports,
 grants, sessions, authorization, provisioning and cleanup.
 
+## Product requirements
+
+The [product requirements](requirements/README.md) section contains the supplied
+Infrastructure Access Management Platform PRD v0.2, preserved as a Word document.
+It describes product intent and delivery scope; implementation evidence and
+engineering decisions are tracked separately.
+
 ## Understand the architecture
 
 - [Shared architecture](architecture/README.md): components, responsibilities and trust boundaries.
 - [Production planning](production/README.md): topics to resolve before selecting a deployment.
+- [Production diagrams](production/diagrams/README.md): editable draw.io source, [network topology](production/diagrams/previews/07-topology.svg) and [backup/recording storage](production/diagrams/previews/08-storage.svg).
+- [Production access sequences](production/access-sequences.md): Linux SSH, Windows SSH, Windows native RDP and customer Kubernetes grant setup, sessions and cleanup, with editable Mermaid source.
 - [Decisions requiring follow-up](decisions/README.md): network requirements, CA scope and OS-account strategy.
 - [Infrastructure overview](lab/architecture/infrastructure.md): deployment, networks, services and trust paths.
 - [Architecture diagrams](lab/architecture/README.md): deployment, logical networks and device access; includes diagram sources and regeneration.

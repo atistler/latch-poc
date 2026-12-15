@@ -1,0 +1,141 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1460" viewBox="0 0 1920 1460">
+<title>Access lifecycle | grant, provision, login and revoke</title>
+<desc>Logical sequence and authority boundaries. The CLI command syntax and implemented account behavior belong to the access guides, not this production design. This is a design baseline, not a built or validated production environment.</desc>
+<defs>
+<marker id="arrow-control" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#4672a8"/></marker>
+<marker id="arrow-session" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#39815d"/></marker>
+<marker id="arrow-storage" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#8063a9"/></marker>
+<marker id="arrow-open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#b77c16"/></marker>
+<marker id="arrow-guard" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#b55249"/></marker>
+<marker id="arrow-neutral" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#7e8a98"/></marker>
+</defs>
+<rect width="1920" height="1460" fill="white"/>
+<g font-family="Arial, sans-serif" fill="#172b42">
+<polyline points="390,365.0 430,365.0" fill="none" stroke="#4672a8" stroke-width="2" marker-end="url(#arrow-control)"/>
+<polyline points="670.0,455 670.0,530" fill="none" stroke="#4672a8" stroke-width="2" marker-end="url(#arrow-control)"/>
+<polyline points="910,640.0 950,640.0" fill="none" stroke="#4672a8" stroke-width="2" marker-end="url(#arrow-control)"/>
+<polyline points="1390,640.0 1430,640.0" fill="none" stroke="#4672a8" stroke-width="2" marker-end="url(#arrow-control)"/>
+<polyline points="390,925.0 950,925.0" fill="none" stroke="#39815d" stroke-width="2" marker-end="url(#arrow-session)"/>
+<polyline points="1170.0,750 1170.0,835" fill="none" stroke="#4672a8" stroke-width="2" marker-end="url(#arrow-control)"/>
+<polyline points="1390,925.0 1430,925.0" fill="none" stroke="#39815d" stroke-width="2" marker-end="url(#arrow-session)"/>
+<polyline points="390,1217.5 430,1217.5" fill="none" stroke="#4672a8" stroke-width="2" marker-end="url(#arrow-control)"/>
+<polyline points="910,1217.5 950,1217.5" fill="none" stroke="#4672a8" stroke-width="2" marker-end="url(#arrow-control)"/>
+<polyline points="1390,1217.5 1430,1217.5" fill="none" stroke="#4672a8" stroke-width="2" marker-end="url(#arrow-control)"/>
+<g><title>RACKSPACE USER / AUTOMATION - </title><text x="40" y="192" font-size="17" font-weight="700">RACKSPACE USER / AUTOMATION</text></g>
+<g><title>DFW AUTHORITY / ORCHESTRATION - </title><text x="430" y="192" font-size="17" font-weight="700">DFW AUTHORITY / ORCHESTRATION</text></g>
+<g><title>REGIONAL GATEWAY - </title><text x="950" y="192" font-size="17" font-weight="700">REGIONAL GATEWAY</text></g>
+<g><title>TARGET / TRUST - </title><text x="1430" y="192" font-size="17" font-weight="700">TARGET / TRUST</text></g>
+<g><title>1 | Request a grant - Authenticate Rackspace identity. Choose customer environment / target, transport, role and duration. Submit to private API over HTTPS 443.</title><rect x="40" y="275" width="350" height="180" fill="#eaf2ff" stroke="#4672a8" stroke-width="1.5"/>
+<text x="56" y="307" font-size="18" font-weight="700">1 | Request a grant</text>
+<text x="56" y="335.5" font-size="16">Authenticate Rackspace identity.</text>
+<text x="56" y="355.5" font-size="16">Choose customer environment /</text>
+<text x="56" y="375.5" font-size="16">target, transport, role and</text>
+<text x="56" y="395.5" font-size="16">duration. Submit to private API over</text>
+<text x="56" y="415.5" font-size="16">HTTPS 443.</text></g>
+<g><title>Validate and durably record intent - Ownership / inventory / policy checks. Latch DB transaction uses shared synchronous PostgreSQL policy. Grant / actor / customer / target IDs bind subsequent work.</title><rect x="430" y="275" width="480" height="180" fill="#eaf2ff" stroke="#4672a8" stroke-width="1.5"/>
+<text x="446" y="307" font-size="18" font-weight="700">Validate and durably record intent</text>
+<text x="446" y="335.5" font-size="16">Ownership / inventory / policy checks. Latch DB</text>
+<text x="446" y="355.5" font-size="16">transaction uses shared synchronous PostgreSQL</text>
+<text x="446" y="375.5" font-size="16">policy. Grant / actor / customer / target IDs bind</text>
+<text x="446" y="395.5" font-size="16">subsequent work.</text></g>
+<g><title>Required authoritative dependencies [D015] - New admission / reconnect needs DFW authorization, state and signing plus recording health. No autonomous regional cached admission.</title><a href="../../../decisions/gateway-state-postgresql.md"><rect x="950" y="275" width="440" height="180" fill="#fff0ee" stroke="#b55249" stroke-width="1.5"/>
+<text x="966" y="307" font-size="18" font-weight="700">Required authoritative dependencies</text>
+<text x="966" y="329.5" font-size="18" font-weight="700">[D015]</text>
+<text x="966" y="358.0" font-size="16">New admission / reconnect needs DFW</text>
+<text x="966" y="378.0" font-size="16">authorization, state and signing plus</text>
+<text x="966" y="398.0" font-size="16">recording health. No autonomous regional</text>
+<text x="966" y="418.0" font-size="16">cached admission.</text></a></g>
+<g><title>OPEN [D002/D003/D005] | trust / accounts - Production OS account strategy, CA scope across customer environments, rotation and transfers. Temporary actor-account POC evidence does not select the production account model.</title><a href="../../../decisions/os-account-strategy.md"><rect x="1430" y="275" width="450" height="180" fill="#fff3d6" stroke="#b77c16" stroke-width="1.5" stroke-dasharray="6 3"/>
+<text x="1446" y="307" font-size="18" font-weight="700">OPEN [D002/D003/D005] | trust / accounts</text>
+<text x="1446" y="335.5" font-size="16">Production OS account strategy, CA scope across</text>
+<text x="1446" y="355.5" font-size="16">customer environments, rotation and transfers.</text>
+<text x="1446" y="375.5" font-size="16">Temporary actor-account POC evidence does not</text>
+<text x="1446" y="395.5" font-size="16">select the production account model.</text></a></g>
+<g><title>Do not report ready on partial success - Coordinate provisioning, record failures, retry idempotently and track cleanup_pending. Detailed transaction / concurrency implementation OPEN [D015].</title><a href="../../../decisions/gateway-state-postgresql.md"><rect x="40" y="530" width="350" height="220" fill="#fff3d6" stroke="#b77c16" stroke-width="1.5" stroke-dasharray="6 3"/>
+<text x="56" y="562" font-size="18" font-weight="700">Do not report ready on partial</text>
+<text x="56" y="584.5" font-size="18" font-weight="700">success</text>
+<text x="56" y="613.0" font-size="16">Coordinate provisioning, record</text>
+<text x="56" y="633.0" font-size="16">failures, retry idempotently and</text>
+<text x="56" y="653.0" font-size="16">track cleanup_pending. Detailed</text>
+<text x="56" y="673.0" font-size="16">transaction / concurrency</text>
+<text x="56" y="693.0" font-size="16">implementation OPEN [D015].</text></a></g>
+<g><title>2 | Coordinate scoped preparation - When applicable, request scoped Neutron forwarding. OS lifecycle: restricted management SSH THROUGH regional gateway. Device account: OpenBao lease -&gt; DFW LDAP. Create separate actor gateway admission.</title><rect x="430" y="530" width="480" height="220" fill="#eaf2ff" stroke="#4672a8" stroke-width="1.5"/>
+<text x="446" y="562" font-size="18" font-weight="700">2 | Coordinate scoped preparation</text>
+<text x="446" y="590.5" font-size="16">When applicable, request scoped Neutron</text>
+<text x="446" y="610.5" font-size="16">forwarding. OS lifecycle: restricted management</text>
+<text x="446" y="630.5" font-size="16">SSH THROUGH regional gateway. Device account:</text>
+<text x="446" y="650.5" font-size="16">OpenBao lease -&gt; DFW LDAP. Create separate actor</text>
+<text x="446" y="670.5" font-size="16">gateway admission.</text></g>
+<g><title>Restricted gateway management path - DFW -&gt; regional gateway -&gt; target latch account / protected helper. Management and actor admissions remain separate. Scoped credentials / signing via OpenBao. No direct DFW-to-target SSH.</title><rect x="950" y="530" width="440" height="220" fill="#eaf2ff" stroke="#4672a8" stroke-width="1.5"/>
+<text x="966" y="562" font-size="18" font-weight="700">Restricted gateway management path</text>
+<text x="966" y="590.5" font-size="16">DFW -&gt; regional gateway -&gt; target latch</text>
+<text x="966" y="610.5" font-size="16">account / protected helper. Management and</text>
+<text x="966" y="630.5" font-size="16">actor admissions remain separate. Scoped</text>
+<text x="966" y="650.5" font-size="16">credentials / signing via OpenBao. No direct</text>
+<text x="966" y="670.5" font-size="16">DFW-to-target SSH.</text></g>
+<g><title>Apply authorized account / role - OS helper model illustrates lifecycle; production choice remains D003. Device: leased directory identity, not local user creation. Independently verify SSH host / RDP TLS trust and readiness.</title><rect x="1430" y="530" width="450" height="220" fill="#eaf2ff" stroke="#4672a8" stroke-width="1.5"/>
+<text x="1446" y="562" font-size="18" font-weight="700">Apply authorized account / role</text>
+<text x="1446" y="590.5" font-size="16">OS helper model illustrates lifecycle;</text>
+<text x="1446" y="610.5" font-size="16">production choice remains D003. Device: leased</text>
+<text x="1446" y="630.5" font-size="16">directory identity, not local user creation.</text>
+<text x="1446" y="650.5" font-size="16">Independently verify SSH host / RDP TLS trust</text>
+<text x="1446" y="670.5" font-size="16">and readiness.</text></g>
+<g><title>3 | Use the ready grant - CLI connects to private regional SSH / RDP gateway. Actor, target, role, grant expiry and transport must match the admission.</title><rect x="40" y="835" width="350" height="180" fill="#e9f6ef" stroke="#39815d" stroke-width="1.5"/>
+<text x="56" y="867" font-size="18" font-weight="700">3 | Use the ready grant</text>
+<text x="56" y="895.5" font-size="16">CLI connects to private regional SSH</text>
+<text x="56" y="915.5" font-size="16">/ RDP gateway. Actor, target, role,</text>
+<text x="56" y="935.5" font-size="16">grant expiry and transport must</text>
+<text x="56" y="955.5" font-size="16">match the admission.</text></g>
+<g><title>Admit + record SSH / RDP - OpenBao holds signing keys; scoped short-lived credentials. Record actor / grant / CMS account association. Regional recording uploads go directly to private S3.</title><rect x="950" y="835" width="440" height="180" fill="#e9f6ef" stroke="#39815d" stroke-width="1.5"/>
+<text x="966" y="867" font-size="18" font-weight="700">Admit + record SSH / RDP</text>
+<text x="966" y="895.5" font-size="16">OpenBao holds signing keys; scoped short-lived</text>
+<text x="966" y="915.5" font-size="16">credentials. Record actor / grant / CMS</text>
+<text x="966" y="935.5" font-size="16">account association. Regional recording</text>
+<text x="966" y="955.5" font-size="16">uploads go directly to private S3.</text></g>
+<g><title>Target enforces the selected role - Gateway independently verifies target trust. Device initiates DFW TACACS+ AAA / command checks. Session payload follows actor -&gt; gateway -&gt; target.</title><rect x="1430" y="835" width="450" height="180" fill="#e9f6ef" stroke="#39815d" stroke-width="1.5"/>
+<text x="1446" y="867" font-size="18" font-weight="700">Target enforces the selected role</text>
+<text x="1446" y="895.5" font-size="16">Gateway independently verifies target trust.</text>
+<text x="1446" y="915.5" font-size="16">Device initiates DFW TACACS+ AAA / command</text>
+<text x="1446" y="935.5" font-size="16">checks. Session payload follows actor -&gt;</text>
+<text x="1446" y="955.5" font-size="16">gateway -&gt; target.</text></g>
+<g><title>SESSION PATH | regional gateway; payload bypasses the DFW API - </title><text x="445" y="862" font-size="15" font-weight="700">SESSION PATH | regional gateway; payload bypasses</text>
+<text x="445" y="880.75" font-size="15" font-weight="700">the DFW API</text></g>
+<g><title>OPEN IMPLEMENTATION [D010] - &lt;=5s trailing recording loss on gateway/node failure; deny admissions / terminate before durability guarantee is exceeded.</title><a href="../../../decisions/mandatory-recording.md"><rect x="430" y="940" width="480" height="110" fill="#fff3d6" stroke="#b77c16" stroke-width="1.5" stroke-dasharray="6 3"/>
+<text x="446" y="970" font-size="16" font-weight="700">OPEN IMPLEMENTATION [D010]</text>
+<text x="446" y="996.0" font-size="14">&lt;=5s trailing recording loss on gateway/node failure; deny</text>
+<text x="446" y="1013.5" font-size="14">admissions / terminate before durability guarantee is</text>
+<text x="446" y="1031.0" font-size="14">exceeded.</text></a></g>
+<g><title>4 | Revoke or reach expiry - Actor / operator revocation, or existing grant expiry policy. Expose distinct status for revocation, session closure and account cleanup.</title><rect x="40" y="1130" width="350" height="175" fill="#eaf2ff" stroke="#4672a8" stroke-width="1.5"/>
+<text x="56" y="1162" font-size="18" font-weight="700">4 | Revoke or reach expiry</text>
+<text x="56" y="1190.5" font-size="16">Actor / operator revocation, or</text>
+<text x="56" y="1210.5" font-size="16">existing grant expiry policy. Expose</text>
+<text x="56" y="1230.5" font-size="16">distinct status for revocation,</text>
+<text x="56" y="1250.5" font-size="16">session closure and account cleanup.</text></g>
+<g><title>Durably record revocation - Persist intent in authoritative state. Trigger closure and cleanup; retain retries and pending age across failures and recovery. Durable acknowledgement is not completed termination.</title><rect x="430" y="1130" width="480" height="175" fill="#eaf2ff" stroke="#4672a8" stroke-width="1.5"/>
+<text x="446" y="1162" font-size="18" font-weight="700">Durably record revocation</text>
+<text x="446" y="1190.5" font-size="16">Persist intent in authoritative state. Trigger</text>
+<text x="446" y="1210.5" font-size="16">closure and cleanup; retain retries and pending</text>
+<text x="446" y="1230.5" font-size="16">age across failures and recovery. Durable</text>
+<text x="446" y="1250.5" font-size="16">acknowledgement is not completed termination.</text></g>
+<g><title>Best-effort close [D013] - Disable admission and attempt session closure promptly. Retry failures after gateway / connectivity recovery. No guaranteed termination deadline.</title><a href="../../../decisions/revocation-enforcement.md"><rect x="950" y="1130" width="440" height="175" fill="#eaf2ff" stroke="#4672a8" stroke-width="1.5"/>
+<text x="966" y="1162" font-size="18" font-weight="700">Best-effort close [D013]</text>
+<text x="966" y="1190.5" font-size="16">Disable admission and attempt session closure</text>
+<text x="966" y="1210.5" font-size="16">promptly. Retry failures after gateway /</text>
+<text x="966" y="1230.5" font-size="16">connectivity recovery. No guaranteed</text>
+<text x="966" y="1250.5" font-size="16">termination deadline.</text></a></g>
+<g><title>Reconcile accounts / leases / network - Track cleanup_pending separately. Account / process cleanup may lag session closure. Release forwarding / endpoint resources only when lifecycle rules allow.</title><rect x="1430" y="1130" width="450" height="175" fill="#eaf2ff" stroke="#4672a8" stroke-width="1.5"/>
+<text x="1446" y="1162" font-size="18" font-weight="700">Reconcile accounts / leases / network</text>
+<text x="1446" y="1190.5" font-size="16">Track cleanup_pending separately. Account /</text>
+<text x="1446" y="1210.5" font-size="16">process cleanup may lag session closure.</text>
+<text x="1446" y="1230.5" font-size="16">Release forwarding / endpoint resources only</text>
+<text x="1446" y="1250.5" font-size="16">when lifecycle rules allow.</text></g>
+<g><title>Independent recording access [D006/D008] - DFW API checks Rackspace reviewer permissions for the recording and its customer environment; downloads/exports also require export permission. No direct S3 links / credentials; no redaction guarantee.</title><a href="../../../decisions/warpgate-least-privilege.md"><rect x="40" y="1340" width="1840" height="75" fill="#f2edfb" stroke="#8063a9" stroke-width="1.5"/>
+<text x="56" y="1370" font-size="16" font-weight="700">Independent recording access [D006/D008]</text>
+<text x="56" y="1396.0" font-size="14">DFW API checks Rackspace reviewer permissions for the recording and its customer environment; downloads/exports also require export permission. No direct S3 links / credentials; no redaction guarantee.</text></a></g>
+<g><title>Access lifecycle | grant, provision, login and revoke - </title><text x="40" y="57" font-size="29" font-weight="700">Access lifecycle | grant, provision, login and revoke</text></g>
+<g><title>Logical sequence and authority boundaries. The CLI command syntax and implemented account behavior belong to the access guides, not this production design.
+BLUE: control / authority   |   GREEN: session path   |   PURPLE: storage / recordings   |   AMBER DASHED: open / deferred work   |   RED: required guardrail - </title><text x="40" y="105" font-size="15" font-weight="700">Logical sequence and authority boundaries. The CLI command syntax and implemented account behavior belong to the access guides, not this production design.</text>
+<text x="40" y="123.75" font-size="15" font-weight="700">BLUE: control / authority   |   GREEN: session path   |   PURPLE: storage / recordings   |   AMBER DASHED: open / deferred work   |   RED: required guardrail</text></g>
+<g><title>04 / 08  |  DESIGN BASELINE - NOT DEPLOYED / VALIDATED  |  2026-12-13  |  Sources: Production README; D002/D003/D006/D008/D010/D013/D015/D018/D023/D025 - </title><text x="40" y="1429" font-size="12" font-weight="700">04 / 08  |  DESIGN BASELINE - NOT DEPLOYED / VALIDATED  |  2026-12-13  |  Sources: Production README; D002/D003/D006/D008/D010/D013/D015/D018/D023/D025</text></g>
+</g>
+</svg>

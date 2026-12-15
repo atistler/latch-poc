@@ -47,7 +47,7 @@ See [vendor-data integration](../guides/vendor-data.md) and
 
 ## Outcome
 
-No algorithm, schedule or rollout mechanism selected. Coordinate customer scope
+No algorithm, schedule or rollout mechanism selected. Coordinate CMS account scope
 and VM transfers with [D002](certificate-authority-scope.md), gateway authority
 with [D006](warpgate-least-privilege.md), and network dependencies with
 [D001](network-requirements.md). Document the accepted lifecycle and runbooks

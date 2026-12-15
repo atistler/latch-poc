@@ -6,6 +6,10 @@ development credentials and freeRouter policies in this section belong to that
 environment. These are local acceptance and engineering procedures, not
 production deployment instructions.
 
+The lab exercises the access model for Rackspace operators and Rackspace-developed
+automation. Customer environments are managed infrastructure, not Latch users.
+See the [definitions](../definitions/README.md) for actors and CMS accounts.
+
 For the general actor, target, grant and session workflows, start with the
 [access guides](../guides/README.md). Linux uses temporary actor-named accounts
 with standard shell or administrator privileges per grant. Windows local-account

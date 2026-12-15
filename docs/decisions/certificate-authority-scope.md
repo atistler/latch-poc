@@ -64,22 +64,32 @@ Explicit scenario to resolve: **a VM moves from one CMS customer account's cloud
 environment to another**. A CA per customer must include a transfer lifecycle,
 not just initial trust provisioning. The transfer procedure is not yet selected.
 
+Accepted on 2026-12-08: the
+[OpenStack target/network-change policy](../production/openstack-network.md#accepted-target-replacement-and-network-change-policy)
+distinguishes a replacement server (new target enrollment) from a router change
+within the same customer/project (revalidation and safe endpoint updates,
+without mandatory full re-enrollment). Neither selects a customer-transfer
+procedure. A CMS ownership change must not be assumed to be the same event as
+an OpenStack project or router change. Grants, temporary accounts and CA trust
+across an actual customer transfer remain open here.
+
 - Identify the authoritative ownership source and transfer event. Define how CMS
   identity maps to inventory, Nova/Neutron resources and policy when identifiers
   or project membership change.
 - Define ordering for suspending new grants, handling in-flight operations,
-  terminating existing sessions, revoking source-customer grants and removing
+  terminating existing sessions, revoking grants for the source CMS account and removing
   temporary accounts, credentials and network admissions.
 - Define how source-customer CA trust and management authority are removed and
   destination-customer trust is installed and verified. Include SSH actor and
   management identities, host/TLS identity where applicable, stale config drives,
   cached policy and recovery from snapshots or backups.
 - Decide whether an in-place transfer is permitted or requires rebuilding or
-  sanitizing the VM, particularly after privileged source-customer access.
+  sanitizing the VM, particularly after privileged access under the source CMS account.
 - Define a quarantine state and recovery path for partial failures or offline
   targets. Decide when destination grants may start and how rollback avoids
-  restoring source-customer access unintentionally.
-- Prove that source-customer actors cannot reconnect with still-valid certificates
+  restoring access under the source CMS account unintentionally.
+- Prove that Rackspace actors authorized only for the source CMS account cannot
+  reconnect with still-valid certificates
   or grants after handoff, existing sessions are handled according to policy,
   destination access works, and the ownership/trust transition is auditable.
 

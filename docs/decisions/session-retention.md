@@ -10,6 +10,11 @@ Confirm whether indefinite retention should be the production policy, what data
 it covers and how long-term access, integrity and recovery will be maintained.
 Grant expiry still ends access to the target; retention does not extend a grant
 or automatically authorize later recording access.
+The accepted [D006 review baseline](warpgate-least-privilege.md#accepted-recording-review-authorization)
+requires current explicit CMS-account-scoped recording-review permission for every
+caller, including actors viewing their own sessions. The original target grant
+does not confer review permission, and its expiry does not confer or revoke that
+separate permission.
 
 ## Options to evaluate
 
@@ -26,7 +31,11 @@ or automatically authorize later recording access.
 - Estimate ongoing growth, storage and retrieval costs, archive latency and
   operational ownership. Preserve the metadata needed to locate and authorize
   replay after grants expire, actors leave or customer ownership changes.
-- Define who may replay, export, alter or delete records. Evaluate immutability
+- Apply the accepted recording-review permission to historical playback, and
+  require both review and the single CMS-account-scoped recording-export permission
+  for downloads and packaged exports. Define permission assignment,
+  customer-ownership changes, export-artifact retention, alteration and deletion
+  authority. Delivered copies leave Latch's access controls. Evaluate immutability
   and holds separately from retention; do not enable irreversible controls
   before choosing their policy and recovery procedures.
 - Address applicable customer, privacy and contractual requirements, deletion

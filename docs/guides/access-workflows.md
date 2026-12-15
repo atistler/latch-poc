@@ -4,11 +4,17 @@ Latch authorizes an actor to reach a trusted target through a recorded gateway
 session. Authentication, target eligibility, transport credentials and permission
 to run commands are separate checks.
 
+Actors are Rackspace operators and Rackspace-developed applications or automation.
+Customer environments contain the managed targets; Rackspace customers do not
+use Latch. Permissions for the relevant CMS account and target govern the
+Rackspace actor's access.
+
 ## Access model
 
 | Term | Meaning |
 | --- | --- |
-| **Actor** | A human Racker, application or automation requesting access, identified by `actor_id`. |
+| **Actor** | A Rackspace operator (Racker), Rackspace-developed application or automation service requesting access, identified by `actor_id`. |
+| **CMS account** | The ownership and authorization boundary for managed infrastructure; distinct from the actor and target login account. |
 | **Target** | An operating system on a physical machine or VM, or a network device, selected by `target_id`. |
 | **Transport** | The connection protocol. `ssh` for Linux and network devices; `ssh` or native `rdp` for Windows. |
 | **Grant** | Time-bounded authorization binding an actor, target, transport and applicable access policy. |
