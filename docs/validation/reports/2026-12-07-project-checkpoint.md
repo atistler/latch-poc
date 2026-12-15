@@ -18,6 +18,13 @@ reorganization and production architecture decisions.
 
 ## Production design status
 
+**Later design updates:** [D014](../../decisions/centralized-control-plane.md)
+supersedes D012 with a centralized DFW control plane and regional HA gateways.
+[D013](../../decisions/revocation-enforcement.md) selects best-effort revocation
+without a termination deadline. The paragraph below preserves this checkpoint's
+earlier design snapshot; its test results do not validate either production topology.
+
+
 [D012](../../decisions/control-plane-state-durability.md) accepts zero loss of
 acknowledged grant, revocation and policy changes after any one management-site
 failure, including pausing updates when durable cross-site replication cannot

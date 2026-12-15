@@ -218,11 +218,11 @@ def os_access():
     d.arrow([(715, 242), (830, 242)], 'orange', 'Request', 772, 221)
     d.arrow([(1260, 242), (1375, 242)], 'orange', 'Authorize', 1317, 221)
     d.band(373, 300, 2, 'Prepare the OS',
-           'Trusted provisioning\n\nAPI vendor data: public only.\nCLI user data may deliver\nRDP PFX + passphrase.\nProtect that config drive.', 'purple')
+           'Trusted provisioning\n\nAPI / CLI: public config only.\nRDP is preconfigured.\nNo PFX / private keys.\nProtect artifact integrity.', 'purple')
     d.card(350, 434, 365, 207, 'Linux cloud-init',
            'Public CA + certificate-only SSH.\nLocked latch management account.\nForced root-owned account helper.\nActor name → stable local username.\nLive lease + signed grant admission.\nNative root / admin / ubuntu denied.', 'server', PURPLE)
     d.card(830, 434, 430, 207, 'Shared provisioning renderers',
-           'Linux: API → vendor_data2 envelope.\nWindows: CLI → config-drive user_data.\nNova VMs or Nova-backed Ironic nodes.\nNo SSH CA private key / RDP password.\nOptional RDP PFX makes artifact secret.\nDelivery is not verified readiness.', 'api', PURPLE)
+           'Linux: API → vendor_data2 envelope.\nWindows: CLI → config-drive user_data.\nNova VMs or Nova-backed Ironic nodes.\nNo private keys / account passwords.\nRDP readiness checked read-only.\nDelivery is not verified readiness.', 'api', PURPLE)
     d.card(1375, 434, 375, 207, 'Windows Cloudbase-Init',
            'Stock config-drive + elevated user data.\nSelf-contained PowerShell; no HTTP.\nCA-only SSH; restricted latch helper.\nNo preseeded account password.\nMinute SYSTEM sweep of OS leases.\nFresh marker + ValidateOnly required.', 'server', PURPLE)
     d.arrow([(830, 535), (715, 535)], 'purple', 'Linux', 772, 514)

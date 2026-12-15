@@ -18,18 +18,17 @@ replace or share the server CA's signing credentials.
 
 **AAA** means authentication, authorization and accounting: checking who logged
 in, deciding what they may do and recording their activity. The POC uses
-tac_plus-ng as a local substitute for Cisco ISE. The intended
-production deployment uses Cisco ISE to meet the organization's AAA policy and
-compliance requirements; that integration has not been implemented or validated
-by this lab. Product selection alone does not establish compliance. LDAP account
+tac_plus-ng, which is also the working production assumption confirmed on
+2026-12-14 under [D004](../decisions/device-aaa-platform.md). Production
+configuration and validation remain outstanding. Product selection alone does
+not establish compliance. LDAP account
 lookup, role mapping, command authorization, accounting and failure behavior
 must be verified against the deployed policies.
 
-[Tacquito](https://github.com/facebookincubator/tacquito) is another open-source
-option to evaluate. Its Go TACACS+ components could support a custom server.
-Connecting it to the OpenBao-managed LDAP accounts, mapping Latch roles,
-authorizing commands and verifying accounting would require custom code. It is
-not the TACACS+ implementation currently deployed here.
+The working design retains two active tac_plus-ng instances in DFW with the
+directory and failure safeguards in [D025](../decisions/device-aaa-ha.md).
+Inter-datacenter encryption remains mandatory; native TLS versus network
+encryption is still open under [D026](../decisions/tacacs-encryption.md).
 
 ## Build and use
 

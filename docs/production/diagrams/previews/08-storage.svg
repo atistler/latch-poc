@@ -1,0 +1,258 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="3000" height="3320" viewBox="0 0 3000 3320">
+<title>Backup and recording storage | OpenBao seal and recovery</title>
+<desc>Arrows start at the component making the request; replies are omitted. Recording content returns through the Latch API. AWS requests use HTTPS 443 with certificate verification. This is a design baseline, not a built or validated production environment.</desc>
+<defs>
+<marker id="arrow-control" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#245a92"/></marker>
+<marker id="arrow-session" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#216b47"/></marker>
+<marker id="arrow-storage" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#6c4796"/></marker>
+<marker id="arrow-open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#b77c16"/></marker>
+<marker id="arrow-guard" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#b55249"/></marker>
+<marker id="arrow-neutral" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#657487"/></marker>
+</defs>
+<rect width="3000" height="3320" fill="white"/>
+<g font-family="Arial, sans-serif" fill="#172b42">
+<g><title>EACH REGION | gateway recording upload - </title><rect x="40" y="180" width="1580" height="350" fill="#eaf7ef" stroke="#216b47" fill-opacity="0.35" stroke-width="1"/>
+<text x="56" y="214" font-size="20" font-weight="700">EACH REGION | gateway recording upload</text></g>
+<g><title>LATCH CONTROL PLANE | recording review and service backups - </title><rect x="40" y="590" width="1580" height="910" fill="#edf4ff" stroke="#245a92" fill-opacity="0.35" stroke-width="1"/>
+<text x="56" y="624" font-size="20" font-weight="700">LATCH CONTROL PLANE | recording review and service backups</text></g>
+<g><title>AWS us-west-2 | dedicated production account - </title><rect x="1800" y="180" width="1150" height="2050" fill="#f2edfb" stroke="#6c4796" fill-opacity="0.35" stroke-width="1"/>
+<text x="1816" y="214" font-size="20" font-weight="700">AWS us-west-2 | dedicated production account</text></g>
+<g><title>LATCH CONTROL PLANE | OpenBao unseal and independent recovery custody - </title><rect x="40" y="1560" width="1580" height="670" fill="#edf4ff" stroke="#245a92" fill-opacity="0.35" stroke-width="1"/>
+<text x="56" y="1594" font-size="20" font-weight="700">LATCH CONTROL PLANE | OpenBao unseal and independent recovery custody</text></g>
+<g><title>GLOSSARY | terms used in this diagram - </title><rect x="40" y="2790" width="2910" height="450" fill="#f4f6f8" stroke="#657487" fill-opacity="0.35" stroke-width="1"/>
+<text x="56" y="2824" font-size="20" font-weight="700">GLOSSARY | terms used in this diagram</text></g>
+<polyline points="580,350.0 1840,350.0" fill="none" stroke="#6c4796" stroke-width="2.5" marker-end="url(#arrow-storage)"/>
+<polyline points="2340,350.0 2520,350.0" fill="none" stroke="#6c4796" stroke-width="2.5" marker-end="url(#arrow-storage)"/>
+<polyline points="580,800.0 900,800.0" fill="none" stroke="#245a92" stroke-width="2.5" marker-end="url(#arrow-control)"/>
+<polyline points="1500,800.0 1680,800 1680,500 2090,500 2090.0,450" fill="none" stroke="#6c4796" stroke-width="2.5" marker-end="url(#arrow-storage)"/>
+<polyline points="900,1310.0 580,1310.0" fill="none" stroke="#6c4796" stroke-width="2.5" marker-end="url(#arrow-storage)"/>
+<polyline points="1500,1310.0 1840,1310.0" fill="none" stroke="#6c4796" stroke-width="2.5" marker-end="url(#arrow-storage)"/>
+<polyline points="2340,1310.0 2520,1310.0" fill="none" stroke="#6c4796" stroke-width="2.5" marker-end="url(#arrow-storage)"/>
+<polyline points="580,1760.0 1840,1760.0" fill="none" stroke="#245a92" stroke-width="2.5" marker-end="url(#arrow-control)"/>
+<g><title>Regional Warpgate gateways - Record SSH and RDP sessions
+Record Kubernetes requests and exec / attach terminals
+Upload directly with a restricted writer role</title><rect x="80" y="250" width="500" height="200" fill="#f2edfb" stroke="#6c4796" stroke-width="1.5" rx="6"/>
+<text x="96" y="285" font-size="21" font-weight="700">Regional Warpgate gateways</text>
+<text x="96" y="317.25" font-size="19">Record SSH and RDP sessions</text>
+<text x="96" y="341.0" font-size="19">Record Kubernetes requests and exec / attach</text>
+<text x="96" y="364.75" font-size="19">terminals</text>
+<text x="96" y="388.5" font-size="19">Upload directly with a restricted writer</text>
+<text x="96" y="412.25" font-size="19">role</text></g>
+<g><title>Kubernetes port-forwarding records audit metadata only; forwarded TCP payloads are not recorded. - </title><text x="80" y="484" font-size="19" font-weight="700">Kubernetes port-forwarding records audit metadata only; forwarded TCP payloads are not recorded.</text></g>
+<g><title>Private S3 recording bucket - Separate regional prefixes and IAM permissions
+Latch API has its own recording-reader role
+Review and export permissions enforced by Latch</title><rect x="1840" y="250" width="500" height="200" fill="#f2edfb" stroke="#6c4796" stroke-width="1.5" rx="6"/>
+<text x="1856" y="285" font-size="21" font-weight="700">Private S3 recording bucket</text>
+<text x="1856" y="317.25" font-size="19">Separate regional prefixes and IAM</text>
+<text x="1856" y="341.0" font-size="19">permissions</text>
+<text x="1856" y="364.75" font-size="19">Latch API has its own recording-reader role</text>
+<text x="1856" y="388.5" font-size="19">Review and export permissions enforced by</text>
+<text x="1856" y="412.25" font-size="19">Latch</text></g>
+<g><title>Recording encryption key - S3 encrypts objects with AWS KMS
+Separate from backup and OpenBao seal keys</title><a href="../../../decisions/storage-encryption-keys.md"><rect x="2520" y="250" width="390" height="200" fill="#f2edfb" stroke="#6c4796" stroke-width="1.5" rx="6"/>
+<text x="2536" y="285" font-size="21" font-weight="700">Recording encryption key</text>
+<text x="2536" y="317.25" font-size="19">S3 encrypts objects with AWS KMS</text>
+<text x="2536" y="341.0" font-size="19">Separate from backup and OpenBao</text>
+<text x="2536" y="364.75" font-size="19">seal keys</text></a></g>
+<g><title>Authorized Rackspace reviewer - Private API over HTTPS 443
+Playback requires review permission
+Download / export also requires export permission</title><rect x="80" y="700" width="500" height="200" fill="#edf4ff" stroke="#245a92" stroke-width="1.5" rx="6"/>
+<text x="96" y="735" font-size="21" font-weight="700">Authorized Rackspace reviewer</text>
+<text x="96" y="767.25" font-size="19">Private API over HTTPS 443</text>
+<text x="96" y="791.0" font-size="19">Playback requires review permission</text>
+<text x="96" y="814.75" font-size="19">Download / export also requires export</text>
+<text x="96" y="838.5" font-size="19">permission</text></g>
+<g><title>Latch API | recording review - Check permissions for recording and environment
+Read with a separate service identity
+Deliver playback / download / export; audit access</title><a href="../../../decisions/warpgate-least-privilege.md"><rect x="900" y="700" width="600" height="200" fill="#edf4ff" stroke="#245a92" stroke-width="1.5" rx="6"/>
+<text x="916" y="735" font-size="21" font-weight="700">Latch API | recording review</text>
+<text x="916" y="767.25" font-size="19">Check permissions for recording and environment</text>
+<text x="916" y="791.0" font-size="19">Read with a separate service identity</text>
+<text x="916" y="814.75" font-size="19">Deliver playback / download / export; audit access</text></a></g>
+<g><title>AWS workload identity | implementation decisions [D021/D024] - Workloads exchange a Kubernetes OIDC identity for temporary AWS credentials through STS. Use separate recording-writer, recording-reader, service-backup and OpenBao seal roles. Recovery access is independently authorized.
+S3 uses the relevant encryption key on the caller&#x27;s behalf. OpenBao calls its seal key directly.
+Decide identity metadata hosting, credential acquisition and refresh, runtime compatibility, IAM / key policies, and independent recovery authentication.</title><a href="../../../decisions/aws-workload-identity.md"><rect x="1840" y="620" width="1070" height="440" fill="#fff3d6" stroke="#b77c16" stroke-width="1.5" rx="6" stroke-dasharray="6 3"/>
+<text x="1856" y="656" font-size="22" font-weight="700">AWS workload identity | implementation decisions [D021/D024]</text>
+<text x="1856" y="689.5" font-size="20">Workloads exchange a Kubernetes OIDC identity for temporary AWS credentials through STS. Use</text>
+<text x="1856" y="714.5" font-size="20">separate recording-writer, recording-reader, service-backup and OpenBao seal roles. Recovery</text>
+<text x="1856" y="739.5" font-size="20">access is independently authorized.</text>
+<text x="1856" y="764.5" font-size="20">S3 uses the relevant encryption key on the caller&#x27;s behalf. OpenBao calls its seal key</text>
+<text x="1856" y="789.5" font-size="20">directly.</text>
+<text x="1856" y="814.5" font-size="20">Decide identity metadata hosting, credential acquisition and refresh, runtime compatibility,</text>
+<text x="1856" y="839.5" font-size="20">IAM / key policies, and independent recovery authentication.</text></a></g>
+<g><title>Protected service state - PostgreSQL: base backups and WAL
+OpenBao: Raft snapshots
+OpenLDAP: full and pre-change backups</title><rect x="80" y="1200" width="500" height="220" fill="#f2edfb" stroke="#6c4796" stroke-width="1.5" rx="6"/>
+<text x="96" y="1236" font-size="22" font-weight="700">Protected service state</text>
+<text x="96" y="1269.5" font-size="20">PostgreSQL: base backups and WAL</text>
+<text x="96" y="1294.5" font-size="20">OpenBao: Raft snapshots</text>
+<text x="96" y="1319.5" font-size="20">OpenLDAP: full and pre-change backups</text></g>
+<g><title>Service backup workloads - Separate service credentials and object prefixes
+Isolate PostgreSQL, OpenBao and OpenLDAP backups
+Upload through controlled outbound access</title><rect x="900" y="1200" width="600" height="220" fill="#f2edfb" stroke="#6c4796" stroke-width="1.5" rx="6"/>
+<text x="916" y="1236" font-size="22" font-weight="700">Service backup workloads</text>
+<text x="916" y="1269.5" font-size="20">Separate service credentials and object prefixes</text>
+<text x="916" y="1294.5" font-size="20">Isolate PostgreSQL, OpenBao and OpenLDAP backups</text>
+<text x="916" y="1319.5" font-size="20">Upload through controlled outbound access</text></g>
+<g><title>Separate private S3 backup bucket - Service prefixes with separate IAM permissions
+35-day retention for selected backup scopes
+Separate upload and recovery permissions</title><rect x="1840" y="1200" width="500" height="220" fill="#f2edfb" stroke="#6c4796" stroke-width="1.5" rx="6"/>
+<text x="1856" y="1235" font-size="21" font-weight="700">Separate private S3 backup bucket</text>
+<text x="1856" y="1267.25" font-size="19">Service prefixes with separate IAM</text>
+<text x="1856" y="1291.0" font-size="19">permissions</text>
+<text x="1856" y="1314.75" font-size="19">35-day retention for selected backup scopes</text>
+<text x="1856" y="1338.5" font-size="19">Separate upload and recovery permissions</text></g>
+<g><title>Backup encryption key - S3 encrypts objects with AWS KMS
+Separate from recording and OpenBao seal keys</title><a href="../../../decisions/storage-encryption-keys.md"><rect x="2520" y="1200" width="390" height="220" fill="#f2edfb" stroke="#6c4796" stroke-width="1.5" rx="6"/>
+<text x="2536" y="1235" font-size="21" font-weight="700">Backup encryption key</text>
+<text x="2536" y="1267.25" font-size="19">S3 encrypts objects with AWS KMS</text>
+<text x="2536" y="1291.0" font-size="19">Separate from recording and</text>
+<text x="2536" y="1314.75" font-size="19">OpenBao seal keys</text></a></g>
+<g><title>OpenBao | 3-node Raft cluster - Dedicated seal role and temporary AWS credentials
+KMS protects the key that unlocks stored state
+Startup / restart / restore need seal-key access</title><a href="../../../decisions/openbao-ha-recovery.md"><rect x="80" y="1650" width="500" height="220" fill="#edf4ff" stroke="#245a92" stroke-width="1.5" rx="6"/>
+<text x="96" y="1685" font-size="21" font-weight="700">OpenBao | 3-node Raft cluster</text>
+<text x="96" y="1717.25" font-size="19">Dedicated seal role and temporary AWS</text>
+<text x="96" y="1741.0" font-size="19">credentials</text>
+<text x="96" y="1764.75" font-size="19">KMS protects the key that unlocks stored</text>
+<text x="96" y="1788.5" font-size="19">state</text>
+<text x="96" y="1812.25" font-size="19">Startup / restart / restore need seal-key</text>
+<text x="96" y="1836.0" font-size="19">access</text></a></g>
+<g><title>Dedicated OpenBao seal key - Same AWS KMS seal key for all three members
+Separate from recording and backup encryption
+Retain original key for snapshot recovery</title><a href="../../../decisions/storage-encryption-keys.md"><rect x="1840" y="1650" width="500" height="220" fill="#edf4ff" stroke="#245a92" stroke-width="1.5" rx="6"/>
+<text x="1856" y="1685" font-size="21" font-weight="700">Dedicated OpenBao seal key</text>
+<text x="1856" y="1717.25" font-size="19">Same AWS KMS seal key for all three members</text>
+<text x="1856" y="1741.0" font-size="19">Separate from recording and backup</text>
+<text x="1856" y="1764.75" font-size="19">encryption</text>
+<text x="1856" y="1788.5" font-size="19">Retain original key for snapshot recovery</text></a></g>
+<g><title>Restore needs two keys: the backup key decrypts the S3 snapshot; the original seal key unlocks OpenBao state. - </title><text x="900" y="1894" font-size="19" font-weight="700">Restore needs two keys: the backup key decrypts the S3</text>
+<text x="900" y="1917.75" font-size="19" font-weight="700">snapshot; the original seal key unlocks OpenBao state.</text></g>
+<g><title>Recovery shares | 3 of 5 held by independent custodians - Keep shares outside Latch, OpenBao and the hosting Kubernetes cluster. At least three must remain available after loss of the control-plane datacenter. Shares authorize recovery operations; they replace neither KMS key and are not used for routine auto-unseal.</title><a href="../../../decisions/openbao-ha-recovery.md"><rect x="80" y="1980" width="1420" height="190" fill="#edf4ff" stroke="#245a92" stroke-width="1.5" rx="6"/>
+<text x="96" y="2016" font-size="22" font-weight="700">Recovery shares | 3 of 5 held by independent custodians</text>
+<text x="96" y="2049.5" font-size="20">Keep shares outside Latch, OpenBao and the hosting Kubernetes cluster. At least three must remain available after loss of the</text>
+<text x="96" y="2074.5" font-size="20">control-plane datacenter. Shares authorize recovery operations; they replace neither KMS key and are not used for routine</text>
+<text x="96" y="2099.5" font-size="20">auto-unseal.</text></a></g>
+<g><title>Unseal readiness | implementation decisions - Retain a compatible KMS plugin.
+Validate independent bootstrap and recovery identity.
+Test cold startup, credential / key outages, and behavior while already unsealed.
+Choose custodians and share storage.</title><a href="../../../decisions/openbao-ha-recovery.md"><rect x="2520" y="1650" width="390" height="480" fill="#fff3d6" stroke="#b77c16" stroke-width="1.5" rx="6" stroke-dasharray="6 3"/>
+<text x="2536" y="1685" font-size="21" font-weight="700">Unseal readiness |</text>
+<text x="2536" y="1711.25" font-size="21" font-weight="700">implementation decisions</text>
+<text x="2536" y="1743.5" font-size="19">Retain a compatible KMS plugin.</text>
+<text x="2536" y="1767.25" font-size="19">Validate independent bootstrap and</text>
+<text x="2536" y="1791.0" font-size="19">recovery identity.</text>
+<text x="2536" y="1814.75" font-size="19">Test cold startup, credential /</text>
+<text x="2536" y="1838.5" font-size="19">key outages, and behavior while</text>
+<text x="2536" y="1862.25" font-size="19">already unsealed.</text>
+<text x="2536" y="1886.0" font-size="19">Choose custodians and share</text>
+<text x="2536" y="1909.75" font-size="19">storage.</text></a></g>
+<g><title>Recording access and admission requirements - Rackspace operators receive recordings through the API, with no S3 credentials, direct S3 delivery or gateway administration access. A target-access grant does not include recording-review permission.
+SSH / RDP recordings must lose no more than 5 seconds after gateway / node failure. Deny new sessions when durability cannot be met; end active sessions before exceeding that bound. The enforcement mechanism remains undecided [D010].</title><a href="../../../decisions/mandatory-recording.md"><rect x="40" y="2300" width="930" height="430" fill="#fff0ee" stroke="#b55249" stroke-width="1.5" rx="6"/>
+<text x="56" y="2337" font-size="23" font-weight="700">Recording access and admission requirements</text>
+<text x="56" y="2371.75" font-size="21">Rackspace operators receive recordings through the API, with no S3</text>
+<text x="56" y="2398.0" font-size="21">credentials, direct S3 delivery or gateway administration access. A</text>
+<text x="56" y="2424.25" font-size="21">target-access grant does not include recording-review permission.</text>
+<text x="56" y="2450.5" font-size="21">SSH / RDP recordings must lose no more than 5 seconds after gateway / node</text>
+<text x="56" y="2476.75" font-size="21">failure. Deny new sessions when durability cannot be met; end active sessions</text>
+<text x="56" y="2503.0" font-size="21">before exceeding that bound. The enforcement mechanism remains undecided</text>
+<text x="56" y="2529.25" font-size="21">[D010].</text></a></g>
+<g><title>Recording policy | implementation decisions - Decide recording retention and deletion [D009]. Regional prefixes alone do not isolate customer environments. Validate storage compatibility, authorized reads / exports, continuity and recovery access [D021/D024].
+Kubernetes request and exec / attach replay have POC evidence. Production credential / address integration, S3 export and durability validation remain open [D018/D019]. D010&#x27;s 5-second policy names SSH / RDP; define Kubernetes durability explicitly.</title><a href="../../../decisions/session-retention.md"><rect x="1035" y="2300" width="930" height="430" fill="#fff3d6" stroke="#b77c16" stroke-width="1.5" rx="6" stroke-dasharray="6 3"/>
+<text x="1051" y="2336" font-size="22" font-weight="700">Recording policy | implementation decisions</text>
+<text x="1051" y="2369.5" font-size="20">Decide recording retention and deletion [D009]. Regional prefixes alone do not</text>
+<text x="1051" y="2394.5" font-size="20">isolate customer environments. Validate storage compatibility, authorized reads /</text>
+<text x="1051" y="2419.5" font-size="20">exports, continuity and recovery access [D021/D024].</text>
+<text x="1051" y="2444.5" font-size="20">Kubernetes request and exec / attach replay have POC evidence. Production</text>
+<text x="1051" y="2469.5" font-size="20">credential / address integration, S3 export and durability validation remain open</text>
+<text x="1051" y="2494.5" font-size="20">[D018/D019]. D010&#x27;s 5-second policy names SSH / RDP; define Kubernetes durability</text>
+<text x="1051" y="2519.5" font-size="20">explicitly.</text></a></g>
+<g><title>Backup isolation and recovery limits - Backup roles cannot read recordings; recording roles cannot read backups. Service isolation within the backup bucket uses prefixes and IAM permissions. Services share the backup encryption key.
+Restore is coordinated across services and requires state reconciliation. Page 05 defines recovery targets and the accepted behavior during backup lag: continue operating and alert [D015/D020/D027]. Initial recovery stays within the selected AWS region.</title><a href="../../../decisions/ldap-backup-recovery.md"><rect x="2030" y="2300" width="920" height="430" fill="#f2edfb" stroke="#6c4796" stroke-width="1.5" rx="6"/>
+<text x="2046" y="2337" font-size="23" font-weight="700">Backup isolation and recovery limits</text>
+<text x="2046" y="2371.75" font-size="21">Backup roles cannot read recordings; recording roles cannot read backups.</text>
+<text x="2046" y="2398.0" font-size="21">Service isolation within the backup bucket uses prefixes and IAM</text>
+<text x="2046" y="2424.25" font-size="21">permissions. Services share the backup encryption key.</text>
+<text x="2046" y="2450.5" font-size="21">Restore is coordinated across services and requires state reconciliation.</text>
+<text x="2046" y="2476.75" font-size="21">Page 05 defines recovery targets and the accepted behavior during backup</text>
+<text x="2046" y="2503.0" font-size="21">lag: continue operating and alert [D015/D020/D027]. Initial recovery stays</text>
+<text x="2046" y="2529.25" font-size="21">within the selected AWS region.</text></a></g>
+<g><title>S3 | Object storage - AWS storage service holding recording objects and service backups in separate private buckets.</title><rect x="60" y="2850" width="705" height="175" fill="#f4f6f8" stroke="#657487" stroke-width="1.5" rx="6"/>
+<text x="76" y="2884" font-size="20" font-weight="700">S3 | Object storage</text>
+<text x="76" y="2915.0" font-size="18">AWS storage service holding recording objects and service backups</text>
+<text x="76" y="2937.5" font-size="18">in separate private buckets.</text></g>
+<g><title>IAM | Identity and Access Management - AWS roles and policies restrict which workload can access a bucket, object prefix or encryption key.</title><rect x="785" y="2850" width="705" height="175" fill="#f4f6f8" stroke="#657487" stroke-width="1.5" rx="6"/>
+<text x="801" y="2884" font-size="20" font-weight="700">IAM | Identity and Access Management</text>
+<text x="801" y="2915.0" font-size="18">AWS roles and policies restrict which workload can access a bucket,</text>
+<text x="801" y="2937.5" font-size="18">object prefix or encryption key.</text></g>
+<g><title>OIDC | OpenID Connect - Identity protocol used to prove a workload&#x27;s Kubernetes identity when requesting temporary AWS credentials.</title><rect x="1510" y="2850" width="705" height="175" fill="#f4f6f8" stroke="#657487" stroke-width="1.5" rx="6"/>
+<text x="1526" y="2884" font-size="20" font-weight="700">OIDC | OpenID Connect</text>
+<text x="1526" y="2915.0" font-size="18">Identity protocol used to prove a workload&#x27;s Kubernetes identity</text>
+<text x="1526" y="2937.5" font-size="18">when requesting temporary AWS credentials.</text></g>
+<g><title>STS | Security Token Service - AWS service that exchanges an approved workload identity for temporary role credentials.</title><rect x="2235" y="2850" width="705" height="175" fill="#f4f6f8" stroke="#657487" stroke-width="1.5" rx="6"/>
+<text x="2251" y="2884" font-size="20" font-weight="700">STS | Security Token Service</text>
+<text x="2251" y="2915.0" font-size="18">AWS service that exchanges an approved workload identity for</text>
+<text x="2251" y="2937.5" font-size="18">temporary role credentials.</text></g>
+<g><title>KMS | Key Management Service - AWS service managing separate keys for recording encryption, backup encryption and OpenBao auto-unseal.</title><rect x="60" y="3035" width="705" height="175" fill="#f4f6f8" stroke="#657487" stroke-width="1.5" rx="6"/>
+<text x="76" y="3069" font-size="20" font-weight="700">KMS | Key Management Service</text>
+<text x="76" y="3100.0" font-size="18">AWS service managing separate keys for recording encryption, backup</text>
+<text x="76" y="3122.5" font-size="18">encryption and OpenBao auto-unseal.</text></g>
+<g><title>SSE-KMS | S3 encryption using KMS - S3 encrypts and decrypts objects using the selected KMS key. The caller needs the relevant S3 and key permissions.</title><rect x="785" y="3035" width="705" height="175" fill="#f4f6f8" stroke="#657487" stroke-width="1.5" rx="6"/>
+<text x="801" y="3069" font-size="20" font-weight="700">SSE-KMS | S3 encryption using KMS</text>
+<text x="801" y="3100.0" font-size="18">S3 encrypts and decrypts objects using the selected KMS key. The</text>
+<text x="801" y="3122.5" font-size="18">caller needs the relevant S3 and key permissions.</text></g>
+<g><title>WAL | Write-ahead log - PostgreSQL change records archived with base backups to support recovery to a selected point in time.</title><rect x="1510" y="3035" width="705" height="175" fill="#f4f6f8" stroke="#657487" stroke-width="1.5" rx="6"/>
+<text x="1526" y="3069" font-size="20" font-weight="700">WAL | Write-ahead log</text>
+<text x="1526" y="3100.0" font-size="18">PostgreSQL change records archived with base backups to support</text>
+<text x="1526" y="3122.5" font-size="18">recovery to a selected point in time.</text></g>
+<g><title>Raft snapshot | OpenBao state backup - Copy of OpenBao&#x27;s replicated stored state. Recovery needs both the backup encryption key and original seal key.</title><rect x="2235" y="3035" width="705" height="175" fill="#f4f6f8" stroke="#657487" stroke-width="1.5" rx="6"/>
+<text x="2251" y="3069" font-size="20" font-weight="700">Raft snapshot | OpenBao state backup</text>
+<text x="2251" y="3100.0" font-size="18">Copy of OpenBao&#x27;s replicated stored state. Recovery needs both the</text>
+<text x="2251" y="3122.5" font-size="18">backup encryption key and original seal key.</text></g>
+<g><title>F11
+Upload recordings: gw -&gt; records</title><rect x="997.61" y="325.0" width="204.78" height="50" fill="white"/>
+<text x="1100" y="345.0" text-anchor="middle" font-size="18" font-weight="700" fill="#6c4796">F11</text>
+<text x="1100" y="367.0" text-anchor="middle" font-size="18" font-weight="700" fill="#6c4796">Upload recordings</text>
+</g>
+<g><title>F11
+Encrypt: records -&gt; record-key</title><rect x="2384.31" y="325.0" width="91.38" height="50" fill="white"/>
+<text x="2430" y="345.0" text-anchor="middle" font-size="18" font-weight="700" fill="#6c4796">F11</text>
+<text x="2430" y="367.0" text-anchor="middle" font-size="18" font-weight="700" fill="#6c4796">Encrypt</text>
+</g>
+<g><title>F01
+Review / export: reviewer -&gt; api</title><rect x="648.95" y="775.0" width="182.1" height="50" fill="white"/>
+<text x="740" y="795.0" text-anchor="middle" font-size="18" font-weight="700" fill="#245a92">F01</text>
+<text x="740" y="817.0" text-anchor="middle" font-size="18" font-weight="700" fill="#245a92">Review / export</text>
+</g>
+<g><title>F11
+Read recording: api -&gt; records</title><rect x="1594.62" y="625.0" width="170.76" height="50" fill="white"/>
+<text x="1680" y="645.0" text-anchor="middle" font-size="18" font-weight="700" fill="#6c4796">F11</text>
+<text x="1680" y="667.0" text-anchor="middle" font-size="18" font-weight="700" fill="#6c4796">Read recording</text>
+</g>
+<g><title>Read backup
+Service protocol: jobs -&gt; sources</title><rect x="643.28" y="1285.0" width="193.44" height="50" fill="white"/>
+<text x="740" y="1305.0" text-anchor="middle" font-size="18" font-weight="700" fill="#6c4796">Read backup</text>
+<text x="740" y="1327.0" text-anchor="middle" font-size="18" font-weight="700" fill="#6c4796">Service protocol</text>
+</g>
+<g><title>F11
+Upload backup: jobs -&gt; backups</title><rect x="1590.29" y="1285.0" width="159.42" height="50" fill="white"/>
+<text x="1670" y="1305.0" text-anchor="middle" font-size="18" font-weight="700" fill="#6c4796">F11</text>
+<text x="1670" y="1327.0" text-anchor="middle" font-size="18" font-weight="700" fill="#6c4796">Upload backup</text>
+</g>
+<g><title>F11
+Encrypt: backups -&gt; backup-key</title><rect x="2384.31" y="1285.0" width="91.38" height="50" fill="white"/>
+<text x="2430" y="1305.0" text-anchor="middle" font-size="18" font-weight="700" fill="#6c4796">F11</text>
+<text x="2430" y="1327.0" text-anchor="middle" font-size="18" font-weight="700" fill="#6c4796">Encrypt</text>
+</g>
+<g><title>F11
+Auto-unseal: bao -&gt; seal-key</title><rect x="1031.63" y="1735.0" width="136.74" height="50" fill="white"/>
+<text x="1100" y="1755.0" text-anchor="middle" font-size="18" font-weight="700" fill="#245a92">F11</text>
+<text x="1100" y="1777.0" text-anchor="middle" font-size="18" font-weight="700" fill="#245a92">Auto-unseal</text>
+</g>
+<g><title>Backup and recording storage | OpenBao seal and recovery - </title><text x="40" y="57" font-size="29" font-weight="700">Backup and recording storage | OpenBao seal and recovery</text></g>
+<g><title>Arrows start at the component making the request; replies are omitted. Recording content returns through the Latch API. AWS requests use HTTPS 443 with certificate verification.
+PURPLE: recording and backup requests | BLUE: review and unseal requests | AMBER DASHED: implementation decisions | RED: access and durability requirements - </title><text x="40" y="105" font-size="15" font-weight="700">Arrows start at the component making the request; replies are omitted. Recording content returns through the Latch API. AWS requests use HTTPS 443 with certificate verification.</text>
+<text x="40" y="123.75" font-size="15" font-weight="700">PURPLE: recording and backup requests | BLUE: review and unseal requests | AMBER DASHED: implementation decisions | RED: access and durability requirements</text></g>
+<g><title>08 / 08  |  DESIGN BASELINE - NOT DEPLOYED / VALIDATED  |  2026-12-13  |  Sources: Control B04/B05/B08/B10; D006/D009/D010/D015/D020-D024/D027; database recovery - </title><text x="40" y="3289" font-size="12" font-weight="700">08 / 08  |  DESIGN BASELINE - NOT DEPLOYED / VALIDATED  |  2026-12-13  |  Sources: Control B04/B05/B08/B10; D006/D009/D010/D015/D020-D024/D027; database recovery</text></g>
+</g>
+</svg>

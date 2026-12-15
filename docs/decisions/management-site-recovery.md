@@ -1,116 +1,140 @@
-# D007: Management-site failure and second-site recovery
+# D007: DFW management-site failure and recovery
 
-Status: **Open**. Cross-datacenter control-plane HA and zero loss of acknowledged
-grant, revocation and policy changes are required. Topology, replication and
-failover mechanisms, RTO and other state RPOs remain open and unvalidated.
+Status: **Recovery targets accepted; recovery design open**. The control plane
+is centralized in DFW under [D014](centralized-control-plane.md). On 2026-12-10,
+the accepted DFW site-loss targets became **safe control-plane recovery within
+24 hours** and **at most five minutes of PostgreSQL data loss**. Continue writes
+and alert when S3 archiving falls behind, accepting that the data-loss target can
+be exceeded during archive disruption. PostgreSQL backups use a separate private
+S3 bucket and credentials, with 35 days of point-in-time recovery under D015.
+See the [accepted retention and recovery targets](../production/database-recovery.md#accepted-retention-and-recovery-objectives).
+The recovery site, mechanism and readiness plan, other state-loss objectives and
+measured recovery validation remain outstanding.
+
+[D020](openbao-ha-recovery.md) accepts Latch-operated OpenBao with three DFW Raft
+members and AWS KMS auto-unseal. Site recovery must restore this service and its
+key/identity dependencies within the 24-hour control-plane target. Retain access
+to the required KMS key outside DFW; recovery shares do not replace that key.
+The accepted three-of-five recovery-share model must leave at least three
+custodians and their independently stored shares available after DFW loss.
+Named custodians, storage and the audited recovery procedure remain to be
+implemented and tested.
+Its snapshots use the shared private backup bucket with a dedicated OpenBao
+prefix and separate credentials. D020 accepts snapshots every five minutes,
+35-day retention and at most 15 minutes of OpenBao state loss after site loss,
+within the accepted 24-hour safe control-plane recovery target. Continue
+OpenBao operations and alert if backups fall behind, accepting that its RPO can
+be exceeded. Implementation and measured validation remain outstanding.
+[D027](ldap-backup-recovery.md) accepts five-minute LDAP full backups, 35-day
+retention and a 15-minute LDAP state-loss target within the same 24-hour safe
+control-plane recovery target. Use the shared backup bucket/key with dedicated
+LDAP prefix and credentials. Continue LDAP operations and alert during backup
+lag, accepting possible RPO breaches. Restore in isolation and deny uncertain
+accounts until reconciled; rebuild the second peer from validated state.
+
+PostgreSQL, OpenBao and LDAP recovery points must be reconciled before restoring
+admissions.
+
+[D021](aws-workload-identity.md) selects Kubernetes OIDC federation to AWS STS.
+Recovery must have AWS authentication independent of the lost DFW cluster and
+OpenBao instance; the recovery issuer or operator federation mechanism remains
+open. Public OIDC metadata availability alone does not recreate a lost issuer's
+private signing identity or authorize a replacement cluster.
+
+[D022](aws-production-account.md) selects a dedicated Latch production AWS
+account. Its recovery authentication and administrative access must remain
+usable independently of DFW/OpenBao. D022 selects **us-west-2** for regional
+AWS resources and accepts outages of that region as a dependency, without
+initial cross-region recovery. DFW recovery targets assume required AWS services
+and keys are usable; they do not promise recovery during simultaneous us-west-2
+disruption. Preserve mandatory recording and accepted backup-lag policies.
+Dependency recovery and safe reconciliation remain prerequisites to reopening
+access.
 
 ## Decision to make
 
-**Entire management-site failure:** maintain or resume Latch service through
-cross-datacenter HA, requiring replicated state and alternate connectivity to
-every surviving target region. Include API/policy, grant state, identity and
-signing services rather than only gateway redundancy.
+**Entire DFW management-site failure:** decide how and where to recover the
+central control plane within the accepted targets, and define data-loss
+objectives for state outside PostgreSQL. Include API/policy, grant and revocation state, identity,
+signing, secrets, deployment configuration and connectivity to every region.
 
-Choose the recovery model and acceptable recovery time (RTO), and determine
-which state must be continuously replicated versus restored from protected
-backups. [D012](control-plane-state-durability.md) fixes RPO at zero for
-acknowledged grant, revocation and policy changes after any one management-site
-failure. Select data-loss objectives for other state classes separately.
+Node HA within DFW does not cover total DFW loss. Regional gateway groups provide
+regional node HA; they do not replace the centralized control plane. Their
+shared state and Latch's logically separate authoritative database use one DFW HA
+PostgreSQL deployment under [D015](gateway-state-postgresql.md), with separate
+databases and credentials. They share the physical backup/recovery boundary;
+recovery must reconcile Latch grants/policies with regional gateway state before
+restoring admissions. Latch's application migration remains outstanding.
+New admissions and reconnects stop when required DFW authorization or database
+services are unavailable; this dependency is accepted. No autonomous regional
+grant or policy service is selected.
 
-## Current baseline
+## History and current baseline
 
-On 2026-12-06, the requirement expanded from node HA within one management
-datacenter plus separate site DR to control-plane HA across datacenters. The
-earlier single-site availability limit is superseded as a planning assumption.
-An independent Warpgate cluster per target datacenter is under consideration;
-regional placement alone does not satisfy control-plane HA.
+The earlier design expanded from single-site node HA and separate DR to
+three-site control-plane HA on 2026-12-06. The zero-loss acknowledgement
+requirement was recorded in [D012](control-plane-state-durability.md).
+On 2026-12-07 the user reset the architecture to a centralized DFW control plane
+and regional HA gateway groups to reduce operational complexity.
 
-A third independent datacenter was confirmed available on 2026-12-06. Use this
-as a design input for durable state and quorum placement; service roles and
-replica counts have not been accepted. The current proposal is independent
-Kubernetes deployments across three management sites, with regional gateways.
+D014 supersedes that cross-site baseline. The former requirement to pause writes
+unless cross-site durability is available is not part of this baseline.
+Zero loss of acknowledged changes after complete DFW loss is not established.
+The accepted five-minute PostgreSQL site-loss RPO target depends on off-site WAL
+archiving and may be exceeded under the accepted continue-writes archive-lag policy.
 
-For planning, assume less than 50 ms RTT between each pair of management sites,
-interpreting the user's 2026-12-07 latency assumption as round-trip time. Actual
-locations and network validation remain open in [D011](datacenter-selection.md).
+## Recovery options to evaluate
 
-On 2026-12-07, zero loss of acknowledged grant, revocation and policy changes
-was accepted in [D012](control-plane-state-durability.md), including pausing
-updates when durable cross-site replication is unavailable.
+- **Restore protected backups:** recover DFW or another site from tested backups
+  and deployment definitions. This needs less continuously operated infrastructure,
+  but recovery time and state loss depend on backup design and restore capacity.
+- **Warm recovery deployment:** maintain alternate infrastructure and replicated
+  state for faster activation. This adds ongoing replication, upgrades, credentials,
+  promotion/fencing and failback operations. It is significant additional complexity
+  and has not been selected.
 
-The deployment and failover model remains open. Cross-site HA does not establish
-zero interruption, zero loss of all state, active-active database writes or
-service availability on both sides of every network partition. Disaster recovery for
-corruption, compromise and failures beyond the HA scope is still required.
-
-See [production planning](../production/README.md) and
-[network requirements](network-requirements.md).
-
-## Options to evaluate
-
-- **Restore at a recovery site:** rebuild or start recovery infrastructure and
-  restore protected state and configuration. Define achievable RTO/RPO and test
-  the restoration dependencies. This remains a DR capability; backup restoration
-  alone does not satisfy the cross-site HA requirement.
-- **Warm standby:** maintain a recovery deployment with replicated state and
-  activate it after declaring a site failure. Define replication lag, promotion
-  authority and required standby capacity.
-- **Active service across management sites:** evaluate whether continued service justifies
-  the added state-coordination, routing and operational requirements. Do not
-  assume established SSH/RDP connections migrate between sites.
-
-Evaluate independent Kubernetes clusters per management site rather than
-assuming one stretched cluster. Frontend activity, database writer ownership
-and signing-service leadership are separate choices.
+Active control planes across datacenters are a superseded alternative, not the
+current HA requirement. An available third datacenter does not require deploying
+quorum members there. Measure any future recovery-site interconnect when needed;
+the old latency assumption is not a selected replication policy.
 
 ## Follow-up work
 
-- Define RTO separately for new grants, reconnects, revocation and cleanup.
-  Apply D012's accepted RPO zero for acknowledged grant, revocation and policy
-  records; select RPOs for other state, including audit events and recordings.
-  The accepted five-second recording-tail loss
-  limit for a gateway/node failure does not select a site-disaster RPO.
-- Inventory grant and revocation state, target/account leases, gateway state,
-  inventory, policy, CA/credential custody, recordings, audit data and deployment
-  configuration. Define replication, encryption, backup protection and recovery
-  ownership for each, including which retired keys or credentials must never
-  become active after restoration.
-- Design alternate private actor ingress and connectivity from the recovery
-  site to every region's Neutron floating IPs, device management IPs and required
-  OpenStack APIs. Allocate recovery-site egress identities and approve the
-  necessary firewall policies in advance.
-- Cover dependencies including identity, DNS, time, databases, credential and
-  signing services, recording storage and device AAA. Identify dependencies
-  that would otherwise remain available only in the failed site. HA database
-  and recording-storage operations are part of the production design; AWS S3
-  is the recording-storage baseline with controlled HTTPS egress, encrypted
-  recordings and a private bucket. Verify recovery-site
-  access to the bucket, credentials and encryption keys independently of the
-  failed management site.
-- Define failure declaration, promotion, fencing, partition handling and
-  failback. Prevent concurrent sites from issuing conflicting grants or account
-  lifecycle operations. Restore must not reactivate expired/revoked access;
-  specify how stale state is reconciled before admissions resume.
-- Use the available third independent datacenter when evaluating quorum members
-  or supported arbitration services. Specify placement per state system, durable
-  replica requirements, latency and behavior after loss of any site. Do not
-  assume two sites provide symmetric majority survival or that a lightweight
-  witness is supported by every database or signing service.
-- Measure inter-site round-trip latency, jitter, bandwidth and loss. Evaluate
-  synchronous database commits, quorum services and signer requests against
-  these measurements. Select replication, promotion and degraded operation
-  against D012's zero-loss requirement for acknowledged access/policy changes;
-  pause updates rather than weakening cross-site durability.
-  Track site selection and validation of the provisional RTT assumption in
-  [D011](datacenter-selection.md); continue architecture planning in the meantime.
-- Exercise total site loss, stale replicas, unavailable dependencies and
-  failback. Verify access expiry, revocation, cleanup, regional reachability and
-  audit/recording recovery, and record measured RTO/RPO.
+- Apply the accepted PostgreSQL RPO target to database-backed grants,
+  revocations, policies, account leases, gateway state and inventory as applicable.
+  Define data-loss objectives for other state, audit, recordings, secrets and
+  keys, and recover required control-plane dependencies within the accepted
+  24-hour site RTO. The accepted
+  five-second recording-tail limit for a gateway/node failure does not establish
+  the recording RPO after a regional or DFW datacenter disaster.
+- Validate D015: new admissions and reconnects stop when required DFW services
+  are unavailable. Establish actual existing-session behavior against the DFW
+  PostgreSQL service and credential, identity and recording dependencies.
+- Preserve [D013](revocation-enforcement.md): central session closure is best
+  effort with retries and no guaranteed termination deadline. Keep incomplete
+  enforcement visible and reconcile it after recovery.
+- Design encrypted, protected backups, recovery credentials and key custody that
+  remain usable after DFW loss. Test restoration of databases and signing/secret
+  services; backups alone do not prove a usable recovery path.
+- Plan alternate private API ingress and management connectivity to each regional
+  gateway group, OpenStack APIs and required target account-lifecycle endpoints.
+  Gateway session traffic should remain within its assigned target region.
+- Cover identity, DNS, time, device AAA, database and storage dependencies. Verify
+  recovery access to private encrypted S3 recordings and their encryption keys.
+- Define disaster declaration, writer ownership and fencing, restore order,
+  reconciliation and failback. A recovered backup can contain grants subsequently
+  revoked; define validation before admissions resume. Never treat stale records
+  as proof that permissions remain authorized.
+- Test DFW loss, regional isolation, unavailable dependencies, stale backup restore
+  and failback. Record measured RTO/RPO and audit/recording recovery separately
+  from ordinary node-failure acceptance.
 
 ## Outcome
 
-Cross-datacenter control-plane HA is required. D012 accepts zero loss of
-acknowledged grant, revocation and policy changes after any one management-site
-failure; topology, RTO and other state RPOs remain open. Coordinate with
-[D001](network-requirements.md), [D002](certificate-authority-scope.md),
-[D005](certificate-rotation.md) and [D006](warpgate-least-privilege.md).
+DFW site recovery targets are accepted; location, readiness, procedures and
+validation remain open. The selected topology is
+[D014](centralized-control-plane.md); coordinate networks with
+[D001](network-requirements.md), CA scope and transfer with
+[D002](certificate-authority-scope.md), key recovery with
+[D005](certificate-rotation.md) and gateway administration with
+[D006](warpgate-least-privilege.md).

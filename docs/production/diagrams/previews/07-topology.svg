@@ -1,0 +1,506 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="3500" height="3580" viewBox="0 0 3500 3580">
+<title>Network topology | session paths and control dependencies</title>
+<desc>Follow SSH, RDP and Kubernetes requests from left to right. Arrows start at the component making the request; replies are omitted. Blue dashed lines show network setup or VM provisioning. Gray dashed lines show IP allocation. Crossing lines are separate connections. This is a design baseline, not a built or validated production environment.</desc>
+<defs>
+<marker id="arrow-control" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#245a92"/></marker>
+<marker id="arrow-session" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#216b47"/></marker>
+<marker id="arrow-storage" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#6c4796"/></marker>
+<marker id="arrow-open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#b77c16"/></marker>
+<marker id="arrow-guard" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#b55249"/></marker>
+<marker id="arrow-neutral" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#657487"/></marker>
+</defs>
+<rect width="3500" height="3580" fill="white"/>
+<g font-family="Arial, sans-serif" fill="#172b42">
+<g><title>EACH TARGET REGION | ONE DATACENTER: Warpgate, OpenStack APIs, floating-IP pool and target networks; repeat this boundary per region - </title><rect x="650" y="180" width="2790" height="1420" fill="#eaf7ef" stroke="#216b47" fill-opacity="0.35" stroke-width="1"/>
+<text x="666" y="214" font-size="20" font-weight="700">EACH TARGET REGION | ONE DATACENTER: Warpgate, OpenStack APIs, floating-IP pool and target networks; repeat this boundary per region</text></g>
+<g><title>Private gateway ingress + regional Warpgate HA group - </title><rect x="680" y="380" width="1060" height="370" fill="#eaf7ef" stroke="#216b47" fill-opacity="0.35" stroke-width="1"/>
+<text x="696" y="414" font-size="20" font-weight="700">Private gateway ingress + regional Warpgate HA group</text></g>
+<g><title>Customer environment A | Neutron router A + private network A - </title><rect x="1900" y="400" width="1540" height="250" fill="#f4f6f8" stroke="#657487" fill-opacity="0.35" stroke-width="1"/>
+<text x="1916" y="434" font-size="20" font-weight="700">Customer environment A | Neutron router A + private network A</text></g>
+<g><title>Customer environment B | Neutron router B + private network B - </title><rect x="1900" y="680" width="1540" height="250" fill="#f4f6f8" stroke="#657487" fill-opacity="0.35" stroke-width="1"/>
+<text x="1916" y="714" font-size="20" font-weight="700">Customer environment B | Neutron router B + private network B</text></g>
+<g><title>Private Neutron network A | 10.0.0.0/24 - </title><rect x="2755" y="440" width="670" height="205" fill="#eaf7ef" stroke="#216b47" fill-opacity="0.35" stroke-width="1"/>
+<text x="2771" y="474" font-size="20" font-weight="700">Private Neutron network A | 10.0.0.0/24</text></g>
+<g><title>Private Neutron network B | 10.0.0.0/24 (overlapping) - </title><rect x="2755" y="720" width="670" height="205" fill="#eaf7ef" stroke="#216b47" fill-opacity="0.35" stroke-width="1"/>
+<text x="2771" y="754" font-size="20" font-weight="700">Private Neutron network B | 10.0.0.0/24 (overlapping)</text></g>
+<g><title>Device management network | unique 100.64.0.0/10 addresses - </title><rect x="2750" y="1270" width="690" height="240" fill="#eaf7ef" stroke="#216b47" fill-opacity="0.35" stroke-width="1"/>
+<text x="2766" y="1304" font-size="20" font-weight="700">Device management network | unique 100.64.0.0/10 addresses</text></g>
+<g><title>Latch control plane - </title><rect x="40" y="1640" width="3400" height="490" fill="#edf4ff" stroke="#245a92" fill-opacity="0.35" stroke-width="1"/>
+<text x="56" y="1674" font-size="20" font-weight="700">Latch control plane</text></g>
+<g><title>Customer Kubernetes environment | customer API access - </title><rect x="1900" y="960" width="1540" height="250" fill="#f4f6f8" stroke="#657487" fill-opacity="0.35" stroke-width="1"/>
+<text x="1916" y="994" font-size="20" font-weight="700">Customer Kubernetes environment | customer API access</text></g>
+<g><title>RACKSPACE SHARED SERVICES | inventory and credential APIs; hosting location not specified - </title><rect x="40" y="2170" width="3400" height="310" fill="#edf4ff" stroke="#245a92" fill-opacity="0.35" stroke-width="1"/>
+<text x="56" y="2204" font-size="20" font-weight="700">RACKSPACE SHARED SERVICES | inventory and credential APIs; hosting location not specified</text></g>
+<g><title>FLOW LEGEND | F identifiers match the flow register - </title><rect x="40" y="2520" width="3400" height="630" fill="#f4f6f8" stroke="#657487" fill-opacity="0.35" stroke-width="1"/>
+<text x="56" y="2554" font-size="20" font-weight="700">FLOW LEGEND | F identifiers match the flow register</text></g>
+<g><title>GLOSSARY | terms used in this topology - </title><rect x="40" y="3190" width="3400" height="330" fill="#f4f6f8" stroke="#657487" fill-opacity="0.35" stroke-width="1"/>
+<text x="56" y="3224" font-size="20" font-weight="700">GLOSSARY | terms used in this topology</text></g>
+<polyline points="510,525.0 700,525.0" fill="none" stroke="#216b47" stroke-width="3.5" marker-end="url(#arrow-session)"/>
+<polyline points="1090,525.0 1220,525.0" fill="none" stroke="#216b47" stroke-width="3.5" marker-end="url(#arrow-session)"/>
+<polyline points="1700,525.0 1950,525.0" fill="none" stroke="#216b47" stroke-width="3.5" marker-end="url(#arrow-session)"/>
+<polyline points="1700,562.5 1840,562.5 1840,805 1950,805.0" fill="none" stroke="#216b47" stroke-width="3.5" marker-end="url(#arrow-session)"/>
+<polyline points="1700,585.0 1800,585 1800,1090 2790,1090.0" fill="none" stroke="#216b47" stroke-width="3.5" marker-end="url(#arrow-session)"/>
+<polyline points="1700,592.5 1760,592.5 1760,1395 2790,1395.0" fill="none" stroke="#216b47" stroke-width="3.5" marker-end="url(#arrow-session)"/>
+<polyline points="2550,525.0 2790,525.0" fill="none" stroke="#216b47" stroke-width="3.5" marker-end="url(#arrow-session)"/>
+<polyline points="2550,805.0 2790,805.0" fill="none" stroke="#216b47" stroke-width="3.5" marker-end="url(#arrow-session)"/>
+<polyline points="2670.0,355 2670,480 2550,480.0" fill="none" stroke="#657487" stroke-width="2.5" marker-end="url(#arrow-neutral)" stroke-dasharray="6 4"/>
+<polyline points="2742.0,355 2742,760 2550,760.0" fill="none" stroke="#657487" stroke-width="2.5" marker-end="url(#arrow-neutral)" stroke-dasharray="6 4"/>
+<polyline points="295.0,600 295.0,1720" fill="none" stroke="#245a92" stroke-width="2.5" marker-end="url(#arrow-control)"/>
+<polyline points="754.0,1720 754,1680 600,1680 600,700 1180,700 1180,577.5 1220,577.5" fill="none" stroke="#245a92" stroke-width="2.5" marker-end="url(#arrow-control)"/>
+<polyline points="700,1848.0 55,1848 55,280 80,280.0" fill="none" stroke="#245a92" stroke-width="2.5" marker-end="url(#arrow-control)"/>
+<polyline points="1240,1848.0 1300,1848 1300,2062 1400,2062.0" fill="none" stroke="#6c4796" stroke-width="2.5" marker-end="url(#arrow-storage)"/>
+<polyline points="1240,1816.0 1360,1816 1360,1925 2232,1925 2232.0,1950" fill="none" stroke="#245a92" stroke-width="2.5" marker-end="url(#arrow-control)"/>
+<polyline points="1268.0,600 1268,1998 1400,1998.0" fill="none" stroke="#6c4796" stroke-width="2.5" marker-end="url(#arrow-storage)"/>
+<polyline points="1340.0,600 1340,1890 2340,1890 2340.0,1950" fill="none" stroke="#245a92" stroke-width="2.5" marker-end="url(#arrow-control)"/>
+<polyline points="889.0,1720 889,1650 620,1650 620,975 700,975.0" fill="none" stroke="#245a92" stroke-width="2.5" marker-end="url(#arrow-control)"/>
+<polyline points="1240,910.0 1460,910 1460,625 2250,625 2250.0,600" fill="none" stroke="#245a92" stroke-width="2.5" marker-end="url(#arrow-control)" stroke-dasharray="6 4"/>
+<polyline points="1240,970.0 1540,970 1540,915 2250,915 2250.0,880" fill="none" stroke="#245a92" stroke-width="2.5" marker-end="url(#arrow-control)" stroke-dasharray="6 4"/>
+<polyline points="1240,1784.0 1380,1784 1380,1520 2670,1520 2670,1210 3090,1210 3090.0,1160" fill="none" stroke="#245a92" stroke-width="2.5" marker-end="url(#arrow-control)"/>
+<polyline points="3090.0,1470 3090,1550 2320,1550 2320.0,1720" fill="none" stroke="#245a92" stroke-width="2.5" marker-end="url(#arrow-control)"/>
+<polyline points="2570,1800.0 2810,1800.0" fill="none" stroke="#245a92" stroke-width="2.5" marker-end="url(#arrow-control)"/>
+<polyline points="2610,2030.0 3080,2030 3080.0,1880" fill="none" stroke="#245a92" stroke-width="2.5" marker-end="url(#arrow-control)"/>
+<polyline points="1132.0,850 1132,790 1200,790 1200,295 1950,295.0" fill="none" stroke="#245a92" stroke-width="2.5" marker-end="url(#arrow-control)" stroke-dasharray="6 4"/>
+<polyline points="510,1770.0 700,1770.0" fill="none" stroke="#245a92" stroke-width="2.5" marker-end="url(#arrow-control)"/>
+<polyline points="1051.0,1720 1051,1620 660,1620 660,1300 1213,1300 1213.0,1100" fill="none" stroke="#245a92" stroke-width="2.5" marker-end="url(#arrow-control)"/>
+<polyline points="835.0,1880 835,2150 402.5,2150 402.5,2325 650,2325.0" fill="none" stroke="#245a92" stroke-width="2.5" marker-end="url(#arrow-control)"/>
+<polyline points="1105.0,1880 1105,2130 1980,2130 1980,2440 2735,2440 2735.0,2410" fill="none" stroke="#245a92" stroke-width="2.5" marker-end="url(#arrow-control)"/>
+<polyline points="1240,1037.5 1720,1037.5 1720,1660 1670,1660 1670.0,1720" fill="none" stroke="#245a92" stroke-width="2.5" marker-end="url(#arrow-control)"/>
+<polyline points="1940,1800.0 2000,1800 2000,2030 2070,2030.0" fill="none" stroke="#245a92" stroke-width="2.5" marker-end="url(#arrow-control)"/>
+<polyline points="1240,870.0 1720,870 1720,380 3360,380 3360.0,480" fill="none" stroke="#245a92" stroke-width="2.5" marker-end="url(#arrow-control)" stroke-dasharray="6 4"/>
+<polyline points="1240,1080.0 1740,1080 1740,665 3360,665 3360.0,760" fill="none" stroke="#245a92" stroke-width="2.5" marker-end="url(#arrow-control)" stroke-dasharray="6 4"/>
+<g><title>Regional management external network | floating-IP allocation pool - Neutron allocates 100.64.x.x floating IPs from this regional 100.64.0.0/10 pool and associates them with project routers.
+Separate from project private networks. Gray dashed: Neutron IP allocation, not session traffic.</title><rect x="1950" y="235" width="1440" height="120" fill="#f4f6f8" stroke="#657487" stroke-width="1.5" rx="6"/>
+<text x="1966" y="267" font-size="18" font-weight="700">Regional management external network | floating-IP allocation pool</text>
+<text x="1966" y="295.5" font-size="16">Neutron allocates 100.64.x.x floating IPs from this regional 100.64.0.0/10 pool and associates them with project routers.</text>
+<text x="1966" y="315.5" font-size="16">Separate from project private networks. Gray dashed: Neutron IP allocation, not session traffic.</text></g>
+<g><title>Rackspace operators and automation - Obtain a grant from the Latch API
+Use the grant to log in through Warpgate
+Corporate, VPN or approved private links</title><rect x="80" y="450" width="430" height="150" fill="#f4f6f8" stroke="#657487" stroke-width="1.5" rx="6"/>
+<text x="96" y="483" font-size="19" font-weight="700">Rackspace operators and automation</text>
+<text x="96" y="512.75" font-size="17">Obtain a grant from the Latch API</text>
+<text x="96" y="534.0" font-size="17">Use the grant to log in through Warpgate</text>
+<text x="96" y="555.25" font-size="17">Corporate, VPN or approved private links</text></g>
+<g><title>Private L4 load balancer — Kubernetes Service - Dedicated private ingress subnets
+SSH :22 / RDP :3389
+Operators and automation</title><rect x="700" y="450" width="390" height="150" fill="#eaf7ef" stroke="#216b47" stroke-width="1.5" rx="6"/>
+<text x="716" y="482" font-size="18" font-weight="700">Private L4 load balancer —</text>
+<text x="716" y="504.5" font-size="18" font-weight="700">Kubernetes Service</text>
+<text x="716" y="533.0" font-size="16">Dedicated private ingress subnets</text>
+<text x="716" y="553.0" font-size="16">SSH :22 / RDP :3389</text>
+<text x="716" y="573.0" font-size="16">Operators and automation</text></g>
+<g><title>Regional HA Warpgate - Proxy SSH, RDP and Kubernetes requests
+Separate session, admin and target policies
+Fixed outbound IPs; targets in this region only</title><rect x="1220" y="450" width="480" height="150" fill="#eaf7ef" stroke="#216b47" stroke-width="1.5" rx="6"/>
+<text x="1236" y="483" font-size="19" font-weight="700">Regional HA Warpgate</text>
+<text x="1236" y="512.75" font-size="17">Proxy SSH, RDP and Kubernetes requests</text>
+<text x="1236" y="534.0" font-size="17">Separate session, admin and target policies</text>
+<text x="1236" y="555.25" font-size="17">Fixed outbound IPs; targets in this region only</text></g>
+<g><title>Project A | Neutron network access rules - Floating IP via router A: 100.64.1.10
+SSH: :22001 -&gt; 10.0.0.10:22; RDP: :23001 -&gt; :3389
+Target firewall: allow gateway source IP + target port</title><rect x="1950" y="450" width="600" height="150" fill="#eaf7ef" stroke="#216b47" stroke-width="1.5" rx="6"/>
+<text x="1966" y="483" font-size="19" font-weight="700">Project A | Neutron network access rules</text>
+<text x="1966" y="512.75" font-size="17">Floating IP via router A: 100.64.1.10</text>
+<text x="1966" y="534.0" font-size="17">SSH: :22001 -&gt; 10.0.0.10:22; RDP: :23001 -&gt; :3389</text>
+<text x="1966" y="555.25" font-size="17">Target firewall: allow gateway source IP + target port</text></g>
+<g><title>Project B | Neutron network access rules - Floating IP via router B: 100.64.1.11
+SSH: :22001 -&gt; 10.0.0.10:22; separate DNAT mapping
+Target firewall: allow gateway source IP + target port</title><rect x="1950" y="730" width="600" height="150" fill="#eaf7ef" stroke="#216b47" stroke-width="1.5" rx="6"/>
+<text x="1966" y="763" font-size="19" font-weight="700">Project B | Neutron network access rules</text>
+<text x="1966" y="792.75" font-size="17">Floating IP via router B: 100.64.1.11</text>
+<text x="1966" y="814.0" font-size="17">SSH: :22001 -&gt; 10.0.0.10:22; separate DNAT mapping</text>
+<text x="1966" y="835.25" font-size="17">Target firewall: allow gateway source IP + target port</text></g>
+<g><title>Target VM | Linux / Windows | 10.0.0.10 - Private Neutron port; target-port security group
+SSH :22 / Windows RDP :3389
+Linux: cloud-init vendor data -&gt; TrustedUserCAKeys
+Windows: config-drive user data -&gt; public CA trust</title><a href="../../../guides/vendor-data.md"><rect x="2790" y="480" width="600" height="150" fill="#eaf7ef" stroke="#216b47" stroke-width="1.5" rx="6"/>
+<text x="2806" y="512" font-size="18" font-weight="700">Target VM | Linux / Windows | 10.0.0.10</text>
+<text x="2806" y="540.5" font-size="16">Private Neutron port; target-port security group</text>
+<text x="2806" y="560.5" font-size="16">SSH :22 / Windows RDP :3389</text>
+<text x="2806" y="580.5" font-size="16">Linux: cloud-init vendor data -&gt; TrustedUserCAKeys</text>
+<text x="2806" y="600.5" font-size="16">Windows: config-drive user data -&gt; public CA trust</text></a></g>
+<g><title>Target VM | Linux / Windows | 10.0.0.10 - Private Neutron port; SSH :22 / Windows RDP :3389
+Linux: cloud-init vendor data -&gt; TrustedUserCAKeys
+Windows: config-drive user data -&gt; public CA trust
+Public CA only; CA private key stays in OpenBao</title><a href="../../../guides/vendor-data.md"><rect x="2790" y="760" width="600" height="150" fill="#eaf7ef" stroke="#216b47" stroke-width="1.5" rx="6"/>
+<text x="2806" y="792" font-size="18" font-weight="700">Target VM | Linux / Windows | 10.0.0.10</text>
+<text x="2806" y="820.5" font-size="16">Private Neutron port; SSH :22 / Windows RDP :3389</text>
+<text x="2806" y="840.5" font-size="16">Linux: cloud-init vendor data -&gt; TrustedUserCAKeys</text>
+<text x="2806" y="860.5" font-size="16">Windows: config-drive user data -&gt; public CA trust</text>
+<text x="2806" y="880.5" font-size="16">Public CA only; CA private key stays in OpenBao</text></a></g>
+<g><title>Enrolled device | example 100.64.2.20:22 - Direct routed SSH; no Neutron port forwarding
+Temporary login account in OpenLDAP
+Device checks login with tac_plus-ng (F07)</title><rect x="2790" y="1320" width="600" height="150" fill="#eaf7ef" stroke="#216b47" stroke-width="1.5" rx="6"/>
+<text x="2806" y="1353" font-size="19" font-weight="700">Enrolled device | example 100.64.2.20:22</text>
+<text x="2806" y="1382.75" font-size="17">Direct routed SSH; no Neutron port forwarding</text>
+<text x="2806" y="1404.0" font-size="17">Temporary login account in OpenLDAP</text>
+<text x="2806" y="1425.25" font-size="17">Device checks login with tac_plus-ng (F07)</text></g>
+<g><title>Fixed outbound source IPs; targets in this region only
+Enforce network policy outside managed targets - </title><text x="1950" y="1287" font-size="17" font-weight="700">Fixed outbound source IPs; targets in this region only</text>
+<text x="1950" y="1308.25" font-size="17" font-weight="700">Enforce network policy outside managed targets</text></g>
+<g><title>Private L4 load balancer — Kubernetes Service - Private HTTPS :443</title><rect x="80" y="1720" width="430" height="100" fill="#edf4ff" stroke="#245a92" stroke-width="1.5" rx="6"/>
+<text x="96" y="1752" font-size="18" font-weight="700">Private L4 load balancer — Kubernetes</text>
+<text x="96" y="1774.5" font-size="18" font-weight="700">Service</text>
+<text x="96" y="1803.0" font-size="16">Private HTTPS :443</text></g>
+<g><title>Latch API / orchestration | HA - Multiple replicas on Kubernetes
+Private HTTPS API :443
+Issue grants and manage gateway access</title><rect x="700" y="1720" width="540" height="160" fill="#edf4ff" stroke="#245a92" stroke-width="1.5" rx="6"/>
+<text x="716" y="1753" font-size="19" font-weight="700">Latch API / orchestration | HA</text>
+<text x="716" y="1782.75" font-size="17">Multiple replicas on Kubernetes</text>
+<text x="716" y="1804.0" font-size="17">Private HTTPS API :443</text>
+<text x="716" y="1825.25" font-size="17">Issue grants and manage gateway access</text></g>
+<g><title>Microsoft Entra ID
+External corporate identity - OAuth 2.0 / OpenID Connect
+HTTPS with certificate verification
+Operator sign-in / automation
+App client credentials</title><a href="../../../decisions/actor-identity.md"><rect x="80" y="190" width="430" height="180" fill="#edf4ff" stroke="#245a92" stroke-width="1.5" rx="6"/>
+<text x="96" y="222" font-size="18" font-weight="700">Microsoft Entra ID</text>
+<text x="96" y="244.5" font-size="18" font-weight="700">External corporate identity</text>
+<text x="96" y="273.0" font-size="16">OAuth 2.0 / OpenID Connect</text>
+<text x="96" y="293.0" font-size="16">HTTPS with certificate verification</text>
+<text x="96" y="313.0" font-size="16">Operator sign-in / automation</text>
+<text x="96" y="333.0" font-size="16">App client credentials</text></a></g>
+<g><title>Shared PostgreSQL HA - Primary + 2 standbys
+Separate database for Latch and each gateway group
+TLS with certificate verification</title><a href="../../../decisions/gateway-state-postgresql.md"><rect x="1400" y="1950" width="540" height="160" fill="#f2edfb" stroke="#6c4796" stroke-width="1.5" rx="6"/>
+<text x="1416" y="1983" font-size="19" font-weight="700">Shared PostgreSQL HA</text>
+<text x="1416" y="2012.75" font-size="17">Primary + 2 standbys</text>
+<text x="1416" y="2034.0" font-size="17">Separate database for Latch and each gateway group</text>
+<text x="1416" y="2055.25" font-size="17">TLS with certificate verification</text></a></g>
+<g><title>OpenBao | 3-node Raft cluster - Certificate signing and temporary credentials / leases
+SSH CA private key stays in OpenBao
+HTTPS with certificate verification</title><a href="../../../decisions/openbao-credential-delivery.md"><rect x="2070" y="1950" width="540" height="160" fill="#edf4ff" stroke="#245a92" stroke-width="1.5" rx="6"/>
+<text x="2086" y="1983" font-size="19" font-weight="700">OpenBao | 3-node Raft cluster</text>
+<text x="2086" y="2012.75" font-size="17">Certificate signing and temporary credentials / leases</text>
+<text x="2086" y="2034.0" font-size="17">SSH CA private key stays in OpenBao</text>
+<text x="2086" y="2055.25" font-size="17">HTTPS with certificate verification</text></a></g>
+<g><title>Latch vendor-data service | private Nova endpoint - Generate first-boot SSH CA configuration
+Linux: cloud-init vendor data
+Windows: config-drive user data
+Separate from grant and signing APIs</title><a href="../../../guides/vendor-data.md"><rect x="1400" y="1720" width="540" height="160" fill="#edf4ff" stroke="#245a92" stroke-width="1.5" rx="6"/>
+<text x="1416" y="1752" font-size="18" font-weight="700">Latch vendor-data service | private Nova endpoint</text>
+<text x="1416" y="1780.5" font-size="16">Generate first-boot SSH CA configuration</text>
+<text x="1416" y="1800.5" font-size="16">Linux: cloud-init vendor data</text>
+<text x="1416" y="1820.5" font-size="16">Windows: config-drive user data</text>
+<text x="1416" y="1840.5" font-size="16">Separate from grant and signing APIs</text></a></g>
+<g><title>tac_plus-ng | 2 active - Authenticate device logins and authorize commands
+Enrolled devices connect using TACACS+
+Check temporary accounts in OpenLDAP</title><a href="../../../decisions/device-aaa-platform.md"><rect x="2070" y="1720" width="500" height="160" fill="#edf4ff" stroke="#245a92" stroke-width="1.5" rx="6"/>
+<text x="2086" y="1753" font-size="19" font-weight="700">tac_plus-ng | 2 active</text>
+<text x="2086" y="1782.75" font-size="17">Authenticate device logins and authorize commands</text>
+<text x="2086" y="1804.0" font-size="17">Enrolled devices connect using TACACS+</text>
+<text x="2086" y="1825.25" font-size="17">Check temporary accounts in OpenLDAP</text></a></g>
+<g><title>OpenLDAP | 2 peers - Store temporary device login accounts
+Encrypted LDAP authentication and account lookup</title><a href="../../../decisions/device-aaa-ha.md"><rect x="2810" y="1720" width="540" height="160" fill="#edf4ff" stroke="#245a92" stroke-width="1.5" rx="6"/>
+<text x="2826" y="1753" font-size="19" font-weight="700">OpenLDAP | 2 peers</text>
+<text x="2826" y="1782.75" font-size="17">Store temporary device login accounts</text>
+<text x="2826" y="1804.0" font-size="17">Encrypted LDAP authentication and account lookup</text></a></g>
+<g><title>Regional OpenStack APIs | inventory + provisioning - Nova: look up server, project and running state
+Neutron: assign router external gateway IP
+Neutron: allocate / associate 100.64.x.x floating IPs
+Neutron: create / remove port forwarding
+Neutron: create / remove target security-group rules
+Allow gateway source IP + approved target port
+Service authentication; HTTPS certificate verification</title><a href="../../../decisions/target-inventory-enrollment.md"><rect x="700" y="850" width="540" height="250" fill="#edf4ff" stroke="#245a92" stroke-width="1.5" rx="6"/>
+<text x="716" y="883" font-size="19" font-weight="700">Regional OpenStack APIs | inventory +</text>
+<text x="716" y="906.75" font-size="19" font-weight="700">provisioning</text>
+<text x="716" y="936.5" font-size="17">Nova: look up server, project and running state</text>
+<text x="716" y="957.75" font-size="17">Neutron: assign router external gateway IP</text>
+<text x="716" y="979.0" font-size="17">Neutron: allocate / associate 100.64.x.x floating IPs</text>
+<text x="716" y="1000.25" font-size="17">Neutron: create / remove port forwarding</text>
+<text x="716" y="1021.5" font-size="17">Neutron: create / remove target security-group rules</text>
+<text x="716" y="1042.75" font-size="17">Allow gateway source IP + approved target port</text>
+<text x="716" y="1064.0" font-size="17">Service authentication; HTTPS certificate verification</text></a></g>
+<g><title>Neutron: floating IPs, forwarding and firewalls
+Allow gateway source IP to approved target port
+Session traffic bypasses OpenStack APIs - </title><text x="700" y="1157" font-size="17" font-weight="700">Neutron: floating IPs, forwarding and firewalls</text>
+<text x="700" y="1178.25" font-size="17" font-weight="700">Allow gateway source IP to approved target port</text>
+<text x="700" y="1199.5" font-size="17" font-weight="700">Session traffic bypasses OpenStack APIs</text></g>
+<g><title>Customer Kubernetes API - Warpgate: cluster token + per-grant impersonation
+Latch controller: create / remove grant RBAC bindings
+HTTPS with certificate verification</title><rect x="2790" y="1020" width="600" height="140" fill="#eaf7ef" stroke="#216b47" stroke-width="1.5" rx="6"/>
+<text x="2806" y="1053" font-size="19" font-weight="700">Customer Kubernetes API</text>
+<text x="2806" y="1082.75" font-size="17">Warpgate: cluster token + per-grant impersonation</text>
+<text x="2806" y="1104.0" font-size="17">Latch controller: create / remove grant RBAC bindings</text>
+<text x="2806" y="1125.25" font-size="17">HTTPS with certificate verification</text></g>
+<g><title>Cloud Environments API | credentials + environment metadata - Temporary OpenStack session tokens; passwords stay with the credential issuer
+Customer Kubernetes credentials and metadata (planned integration)
+Latch retrieves credentials, then calls OpenStack or customer Kubernetes APIs
+Service authentication is separate from operator sign-in through Entra ID</title><a href="../../../decisions/target-inventory-enrollment.md"><rect x="650" y="2240" width="1190" height="170" fill="#edf4ff" stroke="#245a92" stroke-width="1.5" rx="6"/>
+<text x="666" y="2273" font-size="19" font-weight="700">Cloud Environments API | credentials + environment metadata</text>
+<text x="666" y="2302.75" font-size="17">Temporary OpenStack session tokens; passwords stay with the credential issuer</text>
+<text x="666" y="2324.0" font-size="17">Customer Kubernetes credentials and metadata (planned integration)</text>
+<text x="666" y="2345.25" font-size="17">Latch retrieves credentials, then calls OpenStack or customer Kubernetes APIs</text>
+<text x="666" y="2366.5" font-size="17">Service authentication is separate from operator sign-in through Entra ID</text></a></g>
+<g><title>Rackspace Nautobot | network-device source of truth - Look up device identity, CMS account, region and management IP by RRN
+Validate ownership, source mappings and target eligibility before granting access
+Register targets in advance or during policy-approved requests; no inventory mirror
+Inventory does not authorize access</title><a href="../../../decisions/target-inventory-enrollment.md"><rect x="2120" y="2240" width="1230" height="170" fill="#edf4ff" stroke="#245a92" stroke-width="1.5" rx="6"/>
+<text x="2136" y="2273" font-size="19" font-weight="700">Rackspace Nautobot | network-device source of truth</text>
+<text x="2136" y="2302.75" font-size="17">Look up device identity, CMS account, region and management IP by RRN</text>
+<text x="2136" y="2324.0" font-size="17">Validate ownership, source mappings and target eligibility before granting access</text>
+<text x="2136" y="2345.25" font-size="17">Register targets in advance or during policy-approved requests; no inventory mirror</text>
+<text x="2136" y="2366.5" font-size="17">Inventory does not authorize access</text></a></g>
+<g><title>Arrows start at the component making the request; replies are omitted. Blue dashed: network setup or VM provisioning. Gray dashed: IP allocation. Crossing lines are separate connections. F labels identify flow types. - </title><text x="60" y="2583" font-size="18" font-weight="700">Arrows start at the component making the request; replies are omitted. Blue dashed: network setup or VM provisioning. Gray dashed: IP allocation. Crossing lines are separate connections. F labels identify flow types.</text></g>
+<g><title>F01 | Operator and automation access - Rackspace operators and automation -&gt; private Kubernetes load balancers -&gt; Latch API (HTTPS 443) or regional Warpgate gateways (SSH 22 / RDP 3389).</title><rect x="60" y="2620" width="820" height="120" fill="#eaf7ef" stroke="#216b47" stroke-width="1.5" rx="6"/>
+<text x="76" y="2652" font-size="18" font-weight="700">F01 | Operator and automation access</text>
+<text x="76" y="2680.5" font-size="16">Rackspace operators and automation -&gt; private Kubernetes load balancers -&gt; Latch API</text>
+<text x="76" y="2700.5" font-size="16">(HTTPS 443) or regional Warpgate gateways (SSH 22 / RDP 3389).</text></g>
+<g><title>F02 | Sign-in and network access setup - Latch -&gt; Entra ID / OpenStack over HTTPS. Nova verifies servers. Neutron configures router gateways, floating IPs, port forwarding and target firewall rules.</title><rect x="60" y="2745" width="820" height="120" fill="#edf4ff" stroke="#245a92" stroke-width="1.5" rx="6"/>
+<text x="76" y="2777" font-size="18" font-weight="700">F02 | Sign-in and network access setup</text>
+<text x="76" y="2805.5" font-size="16">Latch -&gt; Entra ID / OpenStack over HTTPS. Nova verifies servers. Neutron configures</text>
+<text x="76" y="2825.5" font-size="16">router gateways, floating IPs, port forwarding and target firewall rules.</text></g>
+<g><title>F03 | Manage gateway access - Latch API -&gt; regional Warpgate gateways: restricted administration over HTTPS and a separate management SSH connection.</title><rect x="60" y="2870" width="820" height="120" fill="#edf4ff" stroke="#245a92" stroke-width="1.5" rx="6"/>
+<text x="76" y="2902" font-size="18" font-weight="700">F03 | Manage gateway access</text>
+<text x="76" y="2930.5" font-size="16">Latch API -&gt; regional Warpgate gateways: restricted administration over HTTPS and a</text>
+<text x="76" y="2950.5" font-size="16">separate management SSH connection.</text></g>
+<g><title>F04 | Read and write database state - Latch API and regional gateways -&gt; PostgreSQL, using TLS with certificate verification and separate database credentials.</title><rect x="60" y="2995" width="820" height="120" fill="#f2edfb" stroke="#6c4796" stroke-width="1.5" rx="6"/>
+<text x="76" y="3027" font-size="18" font-weight="700">F04 | Read and write database state</text>
+<text x="76" y="3055.5" font-size="16">Latch API and regional gateways -&gt; PostgreSQL, using TLS with certificate verification</text>
+<text x="76" y="3075.5" font-size="16">and separate database credentials.</text></g>
+<g><title>F05 | Sign certificates and retrieve credentials - Authorized services -&gt; OpenBao over HTTPS with certificate verification. Permissions limit access to signing, credentials, leases or public CA keys.</title><rect x="900" y="2620" width="820" height="120" fill="#edf4ff" stroke="#245a92" stroke-width="1.5" rx="6"/>
+<text x="916" y="2652" font-size="18" font-weight="700">F05 | Sign certificates and retrieve credentials</text>
+<text x="916" y="2680.5" font-size="16">Authorized services -&gt; OpenBao over HTTPS with certificate verification. Permissions</text>
+<text x="916" y="2700.5" font-size="16">limit access to signing, credentials, leases or public CA keys.</text></g>
+<g><title>F07 | Authenticate and authorize device logins - Enrolled devices -&gt; tac_plus-ng using TACACS+ to authenticate logins and authorize commands.</title><rect x="900" y="2745" width="820" height="120" fill="#edf4ff" stroke="#245a92" stroke-width="1.5" rx="6"/>
+<text x="916" y="2777" font-size="18" font-weight="700">F07 | Authenticate and authorize device logins</text>
+<text x="916" y="2805.5" font-size="16">Enrolled devices -&gt; tac_plus-ng using TACACS+ to authenticate logins and authorize</text>
+<text x="916" y="2825.5" font-size="16">commands.</text></g>
+<g><title>F08 | Check directory accounts - tac_plus-ng -&gt; OpenLDAP: authenticate and look up accounts over encrypted LDAP with restricted permissions.</title><rect x="900" y="2870" width="820" height="120" fill="#edf4ff" stroke="#245a92" stroke-width="1.5" rx="6"/>
+<text x="916" y="2902" font-size="18" font-weight="700">F08 | Check directory accounts</text>
+<text x="916" y="2930.5" font-size="16">tac_plus-ng -&gt; OpenLDAP: authenticate and look up accounts over encrypted LDAP with</text>
+<text x="916" y="2950.5" font-size="16">restricted permissions.</text></g>
+<g><title>F09 | Create and remove temporary accounts - OpenBao -&gt; OpenLDAP: create and remove temporary device login accounts over encrypted LDAP with restricted permissions.</title><rect x="900" y="2995" width="820" height="120" fill="#edf4ff" stroke="#245a92" stroke-width="1.5" rx="6"/>
+<text x="916" y="3027" font-size="18" font-weight="700">F09 | Create and remove temporary accounts</text>
+<text x="916" y="3055.5" font-size="16">OpenBao -&gt; OpenLDAP: create and remove temporary device login accounts over encrypted</text>
+<text x="916" y="3075.5" font-size="16">LDAP with restricted permissions.</text></g>
+<g><title>F10 | Connect to regional targets - Warpgate -&gt; targets in the same region: VM SSH / RDP through Neutron port forwarding; network-device SSH directly to management IPs.</title><rect x="1740" y="2620" width="820" height="120" fill="#eaf7ef" stroke="#216b47" stroke-width="1.5" rx="6"/>
+<text x="1756" y="2652" font-size="18" font-weight="700">F10 | Connect to regional targets</text>
+<text x="1756" y="2680.5" font-size="16">Warpgate -&gt; targets in the same region: VM SSH / RDP through Neutron port forwarding;</text>
+<text x="1756" y="2700.5" font-size="16">network-device SSH directly to management IPs.</text></g>
+<g><title>F11 | AWS dependencies (page 08) - Approved workloads -&gt; AWS S3 / STS / KMS over controlled HTTPS 443. Storage and seal/unseal paths are drawn on page 08.</title><rect x="1740" y="2745" width="820" height="120" fill="#f4f6f8" stroke="#657487" stroke-width="1.5" rx="6"/>
+<text x="1756" y="2777" font-size="18" font-weight="700">F11 | AWS dependencies (page 08)</text>
+<text x="1756" y="2805.5" font-size="16">Approved workloads -&gt; AWS S3 / STS / KMS over controlled HTTPS 443. Storage and</text>
+<text x="1756" y="2825.5" font-size="16">seal/unseal paths are drawn on page 08.</text></g>
+<g><title>F13 | Proxy customer Kubernetes requests - Warpgate -&gt; customer Kubernetes API over HTTPS with certificate verification, using a cluster token and per-grant impersonation.</title><rect x="1740" y="2870" width="820" height="120" fill="#eaf7ef" stroke="#216b47" stroke-width="1.5" rx="6"/>
+<text x="1756" y="2902" font-size="18" font-weight="700">F13 | Proxy customer Kubernetes requests</text>
+<text x="1756" y="2930.5" font-size="16">Warpgate -&gt; customer Kubernetes API over HTTPS with certificate verification, using a</text>
+<text x="1756" y="2950.5" font-size="16">cluster token and per-grant impersonation.</text></g>
+<g><title>F14 | Create/remove grant permissions - Latch controller -&gt; customer Kubernetes API over HTTPS with certificate verification. Create and remove RBAC bindings for each grant.</title><rect x="1740" y="2995" width="820" height="120" fill="#edf4ff" stroke="#245a92" stroke-width="1.5" rx="6"/>
+<text x="1756" y="3027" font-size="18" font-weight="700">F14 | Create/remove grant permissions</text>
+<text x="1756" y="3055.5" font-size="16">Latch controller -&gt; customer Kubernetes API over HTTPS with certificate verification.</text>
+<text x="1756" y="3075.5" font-size="16">Create and remove RBAC bindings for each grant.</text></g>
+<g><title>F15 | Look up server and device details - Latch -&gt; Nova / Nautobot: look up targets by RRN; verify CMS account, region and endpoint. Register in advance or during policy-approved requests. No inventory mirror.</title><rect x="2580" y="2620" width="820" height="120" fill="#edf4ff" stroke="#245a92" stroke-width="1.5" rx="6"/>
+<text x="2596" y="2652" font-size="18" font-weight="700">F15 | Look up server and device details</text>
+<text x="2596" y="2680.5" font-size="16">Latch -&gt; Nova / Nautobot: look up targets by RRN; verify CMS account, region and</text>
+<text x="2596" y="2700.5" font-size="16">endpoint. Register in advance or during policy-approved requests. No inventory mirror.</text></g>
+<g><title>F16 | Retrieve infrastructure credentials - Latch -&gt; Cloud Environments: temporary OpenStack tokens; customer Kubernetes credentials and metadata (planned integration). Credentials alone do not authorize access.</title><rect x="2580" y="2745" width="820" height="120" fill="#edf4ff" stroke="#245a92" stroke-width="1.5" rx="6"/>
+<text x="2596" y="2777" font-size="18" font-weight="700">F16 | Retrieve infrastructure credentials</text>
+<text x="2596" y="2805.5" font-size="16">Latch -&gt; Cloud Environments: temporary OpenStack tokens; customer Kubernetes credentials</text>
+<text x="2596" y="2825.5" font-size="16">and metadata (planned integration). Credentials alone do not authorize access.</text></g>
+<g><title>F17 | Install SSH CA trust at provisioning - Nova requests Linux vendor data; the service reads the public CA from OpenBao. Linux uses cloud-init vendor data; Windows uses config-drive user data. Trust is installed at first boot.</title><rect x="2580" y="2870" width="820" height="120" fill="#edf4ff" stroke="#245a92" stroke-width="1.5" rx="6"/>
+<text x="2596" y="2902" font-size="18" font-weight="700">F17 | Install SSH CA trust at provisioning</text>
+<text x="2596" y="2930.5" font-size="16">Nova requests Linux vendor data; the service reads the public CA from OpenBao. Linux uses</text>
+<text x="2596" y="2950.5" font-size="16">cloud-init vendor data; Windows uses config-drive user data. Trust is installed at first</text>
+<text x="2596" y="2970.5" font-size="16">boot.</text></g>
+<g><title>HA | High availability - Multiple service instances provide continuity when an instance fails.</title><a href="../../../definitions/README.md"><rect x="60" y="3240" width="820" height="125" fill="#f4f6f8" stroke="#657487" stroke-width="1.5" rx="6"/>
+<text x="76" y="3273" font-size="19" font-weight="700">HA | High availability</text>
+<text x="76" y="3302.75" font-size="17">Multiple service instances provide continuity when an instance fails.</text></a></g>
+<g><title>FIP | Floating IP - An address from an external Neutron network, used here to reach a private target through port forwarding.</title><a href="../../../definitions/README.md"><rect x="900" y="3240" width="820" height="125" fill="#f4f6f8" stroke="#657487" stroke-width="1.5" rx="6"/>
+<text x="916" y="3273" font-size="19" font-weight="700">FIP | Floating IP</text>
+<text x="916" y="3302.75" font-size="17">An address from an external Neutron network, used here to reach a private target</text>
+<text x="916" y="3324.0" font-size="17">through port forwarding.</text></a></g>
+<g><title>DNAT | Destination network address translation - Translate an incoming destination IP and port to the private VM IP and target port.</title><a href="../../../definitions/README.md"><rect x="1740" y="3240" width="820" height="125" fill="#f4f6f8" stroke="#657487" stroke-width="1.5" rx="6"/>
+<text x="1756" y="3273" font-size="19" font-weight="700">DNAT | Destination network address translation</text>
+<text x="1756" y="3302.75" font-size="17">Translate an incoming destination IP and port to the private VM IP and target port.</text></a></g>
+<g><title>SG | Security group - Neutron firewall rules on the VM network port. Allow only approved source IPs and target ports.</title><a href="../../../definitions/README.md"><rect x="2580" y="3240" width="820" height="125" fill="#f4f6f8" stroke="#657487" stroke-width="1.5" rx="6"/>
+<text x="2596" y="3273" font-size="19" font-weight="700">SG | Security group</text>
+<text x="2596" y="3302.75" font-size="17">Neutron firewall rules on the VM network port. Allow only approved source IPs and</text>
+<text x="2596" y="3324.0" font-size="17">target ports.</text></a></g>
+<g><title>RBAC | Role-based access control - Kubernetes roles and bindings define allowed actions. Latch creates and removes bindings for each grant.</title><a href="../../../definitions/README.md"><rect x="60" y="3375" width="820" height="125" fill="#f4f6f8" stroke="#657487" stroke-width="1.5" rx="6"/>
+<text x="76" y="3408" font-size="19" font-weight="700">RBAC | Role-based access control</text>
+<text x="76" y="3437.75" font-size="17">Kubernetes roles and bindings define allowed actions. Latch creates and removes</text>
+<text x="76" y="3459.0" font-size="17">bindings for each grant.</text></a></g>
+<g><title>CA | Certificate authority - Signs SSH user certificates. VMs trust its public key; its private signing key stays in OpenBao.</title><a href="../../../definitions/README.md"><rect x="900" y="3375" width="820" height="125" fill="#f4f6f8" stroke="#657487" stroke-width="1.5" rx="6"/>
+<text x="916" y="3408" font-size="19" font-weight="700">CA | Certificate authority</text>
+<text x="916" y="3437.75" font-size="17">Signs SSH user certificates. VMs trust its public key; its private signing key stays</text>
+<text x="916" y="3459.0" font-size="17">in OpenBao.</text></a></g>
+<g><title>RRN | Resource identifier - Identifies a server or device for lookup in its authoritative inventory. An identifier does not authorize access.</title><a href="../../../definitions/README.md"><rect x="1740" y="3375" width="820" height="125" fill="#f4f6f8" stroke="#657487" stroke-width="1.5" rx="6"/>
+<text x="1756" y="3408" font-size="19" font-weight="700">RRN | Resource identifier</text>
+<text x="1756" y="3437.75" font-size="17">Identifies a server or device for lookup in its authoritative inventory. An</text>
+<text x="1756" y="3459.0" font-size="17">identifier does not authorize access.</text></a></g>
+<g><title>CMS account | Infrastructure ownership scope - Identifies infrastructure ownership and the permission scope for targets. Separate from an operator identity or VM login account.</title><a href="../../../definitions/README.md"><rect x="2580" y="3375" width="820" height="125" fill="#f4f6f8" stroke="#657487" stroke-width="1.5" rx="6"/>
+<text x="2596" y="3408" font-size="19" font-weight="700">CMS account | Infrastructure ownership scope</text>
+<text x="2596" y="3437.75" font-size="17">Identifies infrastructure ownership and the permission scope for targets. Separate</text>
+<text x="2596" y="3459.0" font-size="17">from an operator identity or VM login account.</text></a></g>
+<g><title>F01
+Session login: actors -&gt; ingress</title><rect x="525.29" y="500.0" width="159.42" height="50" fill="white"/>
+<text x="605" y="520.0" text-anchor="middle" font-size="18" font-weight="700" fill="#216b47">F01</text>
+<text x="605" y="542.0" text-anchor="middle" font-size="18" font-weight="700" fill="#216b47">Session login</text>
+</g>
+<g><title>F01
+Login: ingress -&gt; gw</title><rect x="1120.65" y="500.0" width="68.7" height="50" fill="white"/>
+<text x="1155" y="520.0" text-anchor="middle" font-size="18" font-weight="700" fill="#216b47">F01</text>
+<text x="1155" y="542.0" text-anchor="middle" font-size="18" font-weight="700" fill="#216b47">Login</text>
+</g>
+<g><title>F10
+SSH/RDP: gw -&gt; fip</title><rect x="1734.31" y="500.0" width="91.38" height="50" fill="white"/>
+<text x="1780" y="520.0" text-anchor="middle" font-size="18" font-weight="700" fill="#216b47">F10</text>
+<text x="1780" y="542.0" text-anchor="middle" font-size="18" font-weight="700" fill="#216b47">SSH/RDP</text>
+</g>
+<g><title>F10
+SSH/RDP: gw -&gt; fip-b</title><rect x="1844.31" y="780.0" width="91.38" height="50" fill="white"/>
+<text x="1890" y="800.0" text-anchor="middle" font-size="18" font-weight="700" fill="#216b47">F10</text>
+<text x="1890" y="822.0" text-anchor="middle" font-size="18" font-weight="700" fill="#216b47">SSH/RDP</text>
+</g>
+<g><title>F13
+Kubernetes proxy: gw -&gt; customer-kubernetes-api</title><rect x="2143.28" y="1065.0" width="193.44" height="50" fill="white"/>
+<text x="2240" y="1085.0" text-anchor="middle" font-size="18" font-weight="700" fill="#216b47">F13</text>
+<text x="2240" y="1107.0" text-anchor="middle" font-size="18" font-weight="700" fill="#216b47">Kubernetes proxy</text>
+</g>
+<g><title>F10
+Device SSH: gw -&gt; device</title><rect x="2177.3" y="1370.0" width="125.4" height="50" fill="white"/>
+<text x="2240" y="1390.0" text-anchor="middle" font-size="18" font-weight="700" fill="#216b47">F10</text>
+<text x="2240" y="1412.0" text-anchor="middle" font-size="18" font-weight="700" fill="#216b47">Device SSH</text>
+</g>
+<g><title>F10
+SSH/RDP: fip -&gt; os</title><rect x="2564.31" y="500.0" width="91.38" height="50" fill="white"/>
+<text x="2610" y="520.0" text-anchor="middle" font-size="18" font-weight="700" fill="#216b47">F10</text>
+<text x="2610" y="542.0" text-anchor="middle" font-size="18" font-weight="700" fill="#216b47">SSH/RDP</text>
+</g>
+<g><title>F10
+SSH/RDP: fip-b -&gt; os-b</title><rect x="2564.31" y="780.0" width="91.38" height="50" fill="white"/>
+<text x="2610" y="800.0" text-anchor="middle" font-size="18" font-weight="700" fill="#216b47">F10</text>
+<text x="2610" y="822.0" text-anchor="middle" font-size="18" font-weight="700" fill="#216b47">SSH/RDP</text>
+</g>
+<g><title>F02
+Allocate IP: management-external -&gt; fip</title><rect x="2601.63" y="415.0" width="136.74" height="50" fill="white"/>
+<text x="2670" y="435.0" text-anchor="middle" font-size="18" font-weight="700" fill="#657487">F02</text>
+<text x="2670" y="457.0" text-anchor="middle" font-size="18" font-weight="700" fill="#657487">Allocate IP</text>
+</g>
+<g><title>F02
+Allocate IP: management-external -&gt; fip-b</title><rect x="2673.63" y="675.0" width="136.74" height="50" fill="white"/>
+<text x="2742" y="695.0" text-anchor="middle" font-size="18" font-weight="700" fill="#657487">F02</text>
+<text x="2742" y="717.0" text-anchor="middle" font-size="18" font-weight="700" fill="#657487">Allocate IP</text>
+</g>
+<g><title>F01
+Request grant: actors -&gt; api-lb</title><rect x="215.29000000000002" y="825.0" width="159.42" height="50" fill="white"/>
+<text x="295" y="845.0" text-anchor="middle" font-size="18" font-weight="700" fill="#245a92">F01</text>
+<text x="295" y="867.0" text-anchor="middle" font-size="18" font-weight="700" fill="#245a92">Request grant</text>
+</g>
+<g><title>F03
+Gateway orchestration: api -&gt; gw</title><rect x="824.93" y="675.0" width="250.14000000000001" height="50" fill="white"/>
+<text x="950" y="695.0" text-anchor="middle" font-size="18" font-weight="700" fill="#245a92">F03</text>
+<text x="950" y="717.0" text-anchor="middle" font-size="18" font-weight="700" fill="#245a92">Gateway orchestration</text>
+</g>
+<g><title>F02
+Sign-in: api -&gt; idp</title><rect x="9.310000000000002" y="1275.0" width="91.38" height="50" fill="white"/>
+<text x="55" y="1295.0" text-anchor="middle" font-size="18" font-weight="700" fill="#245a92">F02</text>
+<text x="55" y="1317.0" text-anchor="middle" font-size="18" font-weight="700" fill="#245a92">Sign-in</text>
+</g>
+<g><title>F04
+API DB: api -&gt; pg</title><rect x="1309.98" y="2037.0" width="80.04" height="50" fill="white"/>
+<text x="1350" y="2057.0" text-anchor="middle" font-size="18" font-weight="700" fill="#6c4796">F04</text>
+<text x="1350" y="2079.0" text-anchor="middle" font-size="18" font-weight="700" fill="#6c4796">API DB</text>
+</g>
+<g><title>F05
+Secrets / signing: api -&gt; bao</title><rect x="1597.61" y="1900.0" width="204.78" height="50" fill="white"/>
+<text x="1700" y="1920.0" text-anchor="middle" font-size="18" font-weight="700" fill="#245a92">F05</text>
+<text x="1700" y="1942.0" text-anchor="middle" font-size="18" font-weight="700" fill="#245a92">Secrets / signing</text>
+</g>
+<g><title>F04
+Database: gw -&gt; pg</title><rect x="1216.64" y="1275.0" width="102.72" height="50" fill="white"/>
+<text x="1268" y="1295.0" text-anchor="middle" font-size="18" font-weight="700" fill="#6c4796">F04</text>
+<text x="1268" y="1317.0" text-anchor="middle" font-size="18" font-weight="700" fill="#6c4796">Database</text>
+</g>
+<g><title>F05
+Secrets: gw -&gt; bao</title><rect x="1294.31" y="1395.0" width="91.38" height="50" fill="white"/>
+<text x="1340" y="1415.0" text-anchor="middle" font-size="18" font-weight="700" fill="#245a92">F05</text>
+<text x="1340" y="1437.0" text-anchor="middle" font-size="18" font-weight="700" fill="#245a92">Secrets</text>
+</g>
+<g><title>F02
+Provision access: api -&gt; provider</title><rect x="663.28" y="1625.0" width="193.44" height="50" fill="white"/>
+<text x="760" y="1645.0" text-anchor="middle" font-size="18" font-weight="700" fill="#245a92">F02</text>
+<text x="760" y="1667.0" text-anchor="middle" font-size="18" font-weight="700" fill="#245a92">Provision access</text>
+</g>
+<g><title>F02 config
+Configure network access: provider -&gt; fip</title><rect x="1987.92" y="600.0" width="284.16" height="50" fill="white"/>
+<text x="2130" y="620.0" text-anchor="middle" font-size="18" font-weight="700" fill="#245a92">F02 config</text>
+<text x="2130" y="642.0" text-anchor="middle" font-size="18" font-weight="700" fill="#245a92">Configure network access</text>
+</g>
+<g><title>F02 config
+Configure network access: provider -&gt; fip-b</title><rect x="1987.92" y="890.0" width="284.16" height="50" fill="white"/>
+<text x="2130" y="910.0" text-anchor="middle" font-size="18" font-weight="700" fill="#245a92">F02 config</text>
+<text x="2130" y="932.0" text-anchor="middle" font-size="18" font-weight="700" fill="#245a92">Configure network access</text>
+</g>
+<g><title>F14
+Create/remove grant permissions: api -&gt; customer-kubernetes-api</title><rect x="2018.23" y="1495.0" width="363.54" height="50" fill="white"/>
+<text x="2200" y="1515.0" text-anchor="middle" font-size="18" font-weight="700" fill="#245a92">F14</text>
+<text x="2200" y="1537.0" text-anchor="middle" font-size="18" font-weight="700" fill="#245a92">Create/remove grant permissions</text>
+</g>
+<g><title>F07
+Check device login: device -&gt; aaa</title><rect x="2741.94" y="1525.0" width="216.12" height="50" fill="white"/>
+<text x="2850" y="1545.0" text-anchor="middle" font-size="18" font-weight="700" fill="#245a92">F07</text>
+<text x="2850" y="1567.0" text-anchor="middle" font-size="18" font-weight="700" fill="#245a92">Check device login</text>
+</g>
+<g><title>F08
+Check account: aaa -&gt; ldap</title><rect x="2610.29" y="1775.0" width="159.42" height="50" fill="white"/>
+<text x="2690" y="1795.0" text-anchor="middle" font-size="18" font-weight="700" fill="#245a92">F08</text>
+<text x="2690" y="1817.0" text-anchor="middle" font-size="18" font-weight="700" fill="#245a92">Check account</text>
+</g>
+<g><title>F09
+Account lifecycle: bao -&gt; ldap</title><rect x="2747.61" y="2005.0" width="204.78" height="50" fill="white"/>
+<text x="2850" y="2025.0" text-anchor="middle" font-size="18" font-weight="700" fill="#245a92">F09</text>
+<text x="2850" y="2047.0" text-anchor="middle" font-size="18" font-weight="700" fill="#245a92">Account lifecycle</text>
+</g>
+<g><title>F02 config
+Neutron allocates 100.64.x.x: provider -&gt; management-external</title><rect x="1345.24" y="270.0" width="329.52" height="50" fill="white"/>
+<text x="1510" y="290.0" text-anchor="middle" font-size="18" font-weight="700" fill="#245a92">F02 config</text>
+<text x="1510" y="312.0" text-anchor="middle" font-size="18" font-weight="700" fill="#245a92">Neutron allocates 100.64.x.x</text>
+</g>
+<g><title>F01
+API requests: api-lb -&gt; api</title><rect x="530.96" y="1745.0" width="148.08" height="50" fill="white"/>
+<text x="605" y="1765.0" text-anchor="middle" font-size="18" font-weight="700" fill="#245a92">F01</text>
+<text x="605" y="1787.0" text-anchor="middle" font-size="18" font-weight="700" fill="#245a92">API requests</text>
+</g>
+<g><title>F15
+Look up server details: api -&gt; provider</title><rect x="769.26" y="1275.0" width="261.48" height="50" fill="white"/>
+<text x="900" y="1295.0" text-anchor="middle" font-size="18" font-weight="700" fill="#245a92">F15</text>
+<text x="900" y="1317.0" text-anchor="middle" font-size="18" font-weight="700" fill="#245a92">Look up server details</text>
+</g>
+<g><title>F16
+Get credentials: api -&gt; cloud-environments</title><rect x="428.95" y="2300.0" width="182.1" height="50" fill="white"/>
+<text x="520" y="2320.0" text-anchor="middle" font-size="18" font-weight="700" fill="#245a92">F16</text>
+<text x="520" y="2342.0" text-anchor="middle" font-size="18" font-weight="700" fill="#245a92">Get credentials</text>
+</g>
+<g><title>F15
+Look up device details: api -&gt; nautobot</title><rect x="2229.26" y="2415.0" width="261.48" height="50" fill="white"/>
+<text x="2360" y="2435.0" text-anchor="middle" font-size="18" font-weight="700" fill="#245a92">F15</text>
+<text x="2360" y="2457.0" text-anchor="middle" font-size="18" font-weight="700" fill="#245a92">Look up device details</text>
+</g>
+<g><title>F17
+Request vendor data: provider -&gt; vendor-data</title><rect x="1606.27" y="1435.0" width="227.46" height="50" fill="white"/>
+<text x="1720" y="1455.0" text-anchor="middle" font-size="18" font-weight="700" fill="#245a92">F17</text>
+<text x="1720" y="1477.0" text-anchor="middle" font-size="18" font-weight="700" fill="#245a92">Request vendor data</text>
+</g>
+<g><title>F05
+Public CA: vendor-data -&gt; bao</title><rect x="1942.97" y="1975.0" width="114.06" height="50" fill="white"/>
+<text x="2000" y="1995.0" text-anchor="middle" font-size="18" font-weight="700" fill="#245a92">F05</text>
+<text x="2000" y="2017.0" text-anchor="middle" font-size="18" font-weight="700" fill="#245a92">Public CA</text>
+</g>
+<g><title>F17 config
+Install SSH CA trust: provider -&gt; os</title><rect x="2980.6" y="355.0" width="238.8" height="50" fill="white"/>
+<text x="3100" y="375.0" text-anchor="middle" font-size="18" font-weight="700" fill="#245a92">F17 config</text>
+<text x="3100" y="397.0" text-anchor="middle" font-size="18" font-weight="700" fill="#245a92">Install SSH CA trust</text>
+</g>
+<g><title>F17 config
+Install SSH CA trust: provider -&gt; os-b</title><rect x="2980.6" y="640.0" width="238.8" height="50" fill="white"/>
+<text x="3100" y="660.0" text-anchor="middle" font-size="18" font-weight="700" fill="#245a92">F17 config</text>
+<text x="3100" y="682.0" text-anchor="middle" font-size="18" font-weight="700" fill="#245a92">Install SSH CA trust</text>
+</g>
+<g><title>Network topology | session paths and control dependencies - </title><text x="40" y="57" font-size="29" font-weight="700">Network topology | session paths and control dependencies</text></g>
+<g><title>Follow SSH, RDP and Kubernetes requests from left to right. Arrows start at the component making the request; replies are omitted. Blue dashed lines show network setup or VM provisioning. Gray dashed lines show IP allocation. Crossing lines are separate connections.
+GREEN: sessions | BLUE: control calls | BLUE DASHED: provisioning / bootstrap delivery | PURPLE: live database state | GRAY DASHED: IP allocation - </title><text x="40" y="105" font-size="15" font-weight="700">Follow SSH, RDP and Kubernetes requests from left to right. Arrows start at the component making the request; replies are omitted. Blue dashed lines show network setup or VM provisioning. Gray dashed lines show IP allocation. Crossing lines are separate connections.</text>
+<text x="40" y="123.75" font-size="15" font-weight="700">GREEN: sessions | BLUE: control calls | BLUE DASHED: provisioning / bootstrap delivery | PURPLE: live database state | GRAY DASHED: IP allocation</text></g>
+<g><title>07 / 08  |  DESIGN BASELINE - NOT DEPLOYED / VALIDATED  |  2026-12-13  |  Sources: Control C01-C17; boundary B01-B11; Gateway ingress; Target management; D001/D014-D016/D021/D026/D029 - </title><text x="40" y="3549" font-size="12" font-weight="700">07 / 08  |  DESIGN BASELINE - NOT DEPLOYED / VALIDATED  |  2026-12-13  |  Sources: Control C01-C17; boundary B01-B11; Gateway ingress; Target management; D001/D014-D016/D021/D026/D029</text></g>
+</g>
+</svg>

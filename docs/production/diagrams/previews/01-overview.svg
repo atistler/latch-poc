@@ -1,0 +1,152 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1460" viewBox="0 0 1920 1460">
+<title>Production environment | context and trust</title>
+<desc>Accepted direction: DFW control plane + regional HA gateways. Single datacenter per region; no stretched cluster or assumed availability zones. This is a design baseline, not a built or validated production environment.</desc>
+<defs>
+<marker id="arrow-control" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#4672a8"/></marker>
+<marker id="arrow-session" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#39815d"/></marker>
+<marker id="arrow-storage" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#8063a9"/></marker>
+<marker id="arrow-open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#b77c16"/></marker>
+<marker id="arrow-guard" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#b55249"/></marker>
+<marker id="arrow-neutral" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#7e8a98"/></marker>
+</defs>
+<rect width="1920" height="1460" fill="white"/>
+<g font-family="Arial, sans-serif" fill="#172b42">
+<g><title>DFW | private Kubernetes control plane, local node HA - </title><rect x="460" y="160" width="880" height="770" fill="#eaf2ff" stroke="#4672a8" fill-opacity="0.35" stroke-width="1"/>
+<text x="476" y="192" font-size="18" font-weight="700">DFW | private Kubernetes control plane, local node HA</text></g>
+<g><title>One regional datacenter | repeated per region - </title><rect x="460" y="975" width="880" height="275" fill="#e9f6ef" stroke="#39815d" fill-opacity="0.35" stroke-width="1"/>
+<text x="476" y="1007" font-size="18" font-weight="700">One regional datacenter | repeated per region</text></g>
+<g><title>Dedicated production AWS account | us-west-2 - </title><rect x="1400" y="160" width="480" height="1090" fill="#f2edfb" stroke="#8063a9" fill-opacity="0.35" stroke-width="1"/>
+<text x="1416" y="192" font-size="18" font-weight="700">Dedicated production AWS account | us-west-2</text></g>
+<polyline points="400,297.5 500,297.5" fill="none" stroke="#4672a8" stroke-width="2" marker-end="url(#arrow-control)"/>
+<polyline points="890,297.5 930,297.5" fill="none" stroke="#4672a8" stroke-width="2" marker-end="url(#arrow-control)"/>
+<polyline points="695.0,375 695.0,430" fill="none" stroke="#4672a8" stroke-width="2" marker-end="url(#arrow-control)"/>
+<polyline points="812.0,375 812,400 1115,400 1115.0,430" fill="none" stroke="#4672a8" stroke-width="2" marker-end="url(#arrow-control)"/>
+<polyline points="1115.0,610 1115.0,680" fill="none" stroke="#4672a8" stroke-width="2" marker-end="url(#arrow-control)"/>
+<polyline points="890,762.5 930,762.5" fill="none" stroke="#4672a8" stroke-width="2" marker-end="url(#arrow-control)"/>
+<polyline points="400,331.6 420,331.6 420,1110 500,1110.0" fill="none" stroke="#39815d" stroke-width="2" marker-end="url(#arrow-session)"/>
+<polyline points="500,336.25 450,336.25 450,1018 670,1018 670.0,1030" fill="none" stroke="#4672a8" stroke-width="2" marker-end="url(#arrow-control)"/>
+<polyline points="840,1110.0 950,1110.0" fill="none" stroke="#39815d" stroke-width="2" marker-end="url(#arrow-session)"/>
+<polyline points="670.0,1190 670,1225 1365,1225 1365,312.5 1440,312.5" fill="none" stroke="#8063a9" stroke-width="2" marker-end="url(#arrow-storage)"/>
+<g><title>Rackspace users / automation - Operators: corporate / VPN.
+Automation: approved private links.
+CLI requests grants, then connects.</title><rect x="40" y="220" width="360" height="155" fill="#f4f6f8" stroke="#7e8a98" stroke-width="1.5"/>
+<text x="56" y="252" font-size="18" font-weight="700">Rackspace users / automation</text>
+<text x="56" y="280.5" font-size="16">Operators: corporate / VPN.</text>
+<text x="56" y="300.5" font-size="16">Automation: approved private links.</text>
+<text x="56" y="320.5" font-size="16">CLI requests grants, then connects.</text></g>
+<g><title>Security boundaries - Private API and actor listeners only.
+Actors cannot reach pod/node IPs, Control services, gateway administration, database, LDAP or OpenBao.
+Grants limit access to approved targets; recording permissions are separate.</title><rect x="40" y="440" width="360" height="285" fill="#fff0ee" stroke="#b55249" stroke-width="1.5"/>
+<text x="56" y="472" font-size="18" font-weight="700">Security boundaries</text>
+<text x="56" y="500.5" font-size="16">Private API and actor listeners only.</text>
+<text x="56" y="520.5" font-size="16">Actors cannot reach pod/node IPs,</text>
+<text x="56" y="540.5" font-size="16">Control services, gateway</text>
+<text x="56" y="560.5" font-size="16">administration, database, LDAP or</text>
+<text x="56" y="580.5" font-size="16">OpenBao.</text>
+<text x="56" y="600.5" font-size="16">Grants limit access to approved</text>
+<text x="56" y="620.5" font-size="16">targets; recording permissions are</text>
+<text x="56" y="640.5" font-size="16">separate.</text></g>
+<g><title>Repeat in every target region - Regional Kubernetes HA group; separate regional target path. DFW may also host a local gateway group.
+Cluster ownership / sharing OPEN [D016].</title><a href="../../../decisions/kubernetes-networking.md"><rect x="40" y="780" width="360" height="185" fill="#fff3d6" stroke="#b77c16" stroke-width="1.5" stroke-dasharray="6 3"/>
+<text x="56" y="812" font-size="18" font-weight="700">Repeat in every target region</text>
+<text x="56" y="840.5" font-size="16">Regional Kubernetes HA group;</text>
+<text x="56" y="860.5" font-size="16">separate regional target path. DFW</text>
+<text x="56" y="880.5" font-size="16">may also host a local gateway group.</text>
+<text x="56" y="900.5" font-size="16">Cluster ownership / sharing OPEN</text>
+<text x="56" y="920.5" font-size="16">[D016].</text></a></g>
+<g><title>Latch API / policy / orchestration - Grant state, ownership checks, regional coordination; recording playback and export via API. Private HTTPS 443.</title><rect x="500" y="220" width="390" height="155" fill="#eaf2ff" stroke="#4672a8" stroke-width="1.5"/>
+<text x="516" y="252" font-size="18" font-weight="700">Latch API / policy / orchestration</text>
+<text x="516" y="280.5" font-size="16">Grant state, ownership checks, regional</text>
+<text x="516" y="300.5" font-size="16">coordination; recording playback and</text>
+<text x="516" y="320.5" font-size="16">export via API. Private HTTPS 443.</text></g>
+<g><title>Microsoft Entra ID - External IdP: OAuth 2.0 / OIDC.
+Operator sign-in; app / automation client credentials.
+Latch owns permissions and grants.</title><a href="../../../decisions/actor-identity.md"><rect x="930" y="220" width="370" height="155" fill="#f4f6f8" stroke="#7e8a98" stroke-width="1.5"/>
+<text x="946" y="251" font-size="17" font-weight="700">Microsoft Entra ID</text>
+<text x="946" y="278.25" font-size="15">External IdP: OAuth 2.0 / OIDC.</text>
+<text x="946" y="297.0" font-size="15">Operator sign-in; app / automation</text>
+<text x="946" y="315.75" font-size="15">client credentials.</text>
+<text x="946" y="334.5" font-size="15">Latch owns permissions and grants.</text></a></g>
+<g><title>One shared PostgreSQL HA deployment - CloudNativePG: primary + 2 standbys.
+Dedicated Latch DB / credentials; separate DB / credentials per regional gateway group. Verified TLS [D015].</title><a href="../../../decisions/gateway-state-postgresql.md"><rect x="500" y="430" width="390" height="180" fill="#f2edfb" stroke="#8063a9" stroke-width="1.5"/>
+<text x="516" y="462" font-size="18" font-weight="700">One shared PostgreSQL HA deployment</text>
+<text x="516" y="490.5" font-size="16">CloudNativePG: primary + 2 standbys.</text>
+<text x="516" y="510.5" font-size="16">Dedicated Latch DB / credentials;</text>
+<text x="516" y="530.5" font-size="16">separate DB / credentials per regional</text>
+<text x="516" y="550.5" font-size="16">gateway group. Verified TLS [D015].</text></a></g>
+<g><title>OpenBao | 3 Raft voters - Scoped credentials, leases and signing. Agent-rendered protected memory files; direct signing / lease APIs. AWS KMS auto-unseal [D020/D023].</title><a href="../../../decisions/openbao-credential-delivery.md"><rect x="930" y="430" width="370" height="180" fill="#eaf2ff" stroke="#4672a8" stroke-width="1.5"/>
+<text x="946" y="462" font-size="18" font-weight="700">OpenBao | 3 Raft voters</text>
+<text x="946" y="490.5" font-size="16">Scoped credentials, leases and</text>
+<text x="946" y="510.5" font-size="16">signing. Agent-rendered protected</text>
+<text x="946" y="530.5" font-size="16">memory files; direct signing / lease</text>
+<text x="946" y="550.5" font-size="16">APIs. AWS KMS auto-unseal [D020/D023].</text></a></g>
+<g><title>Device AAA | 2 active tac_plus-ng - Working assumption: tac_plus-ng. Devices initiate AAA to DFW; no regional fallback. Configuration / protected transport OPEN [D004/D026].</title><a href="../../../decisions/device-aaa-platform.md"><rect x="500" y="680" width="390" height="165" fill="#eaf2ff" stroke="#4672a8" stroke-width="1.5"/>
+<text x="516" y="712" font-size="18" font-weight="700">Device AAA | 2 active tac_plus-ng</text>
+<text x="516" y="740.5" font-size="16">Working assumption: tac_plus-ng. Devices</text>
+<text x="516" y="760.5" font-size="16">initiate AAA to DFW; no regional</text>
+<text x="516" y="780.5" font-size="16">fallback. Configuration / protected</text>
+<text x="516" y="800.5" font-size="16">transport OPEN [D004/D026].</text></a></g>
+<g><title>Device directory | 2 OpenLDAP peers - Active-active temporary account directory. Stale-node exclusion, independent expiry and reconciliation required [D025].</title><a href="../../../decisions/device-aaa-ha.md"><rect x="930" y="680" width="370" height="165" fill="#eaf2ff" stroke="#4672a8" stroke-width="1.5"/>
+<text x="946" y="712" font-size="18" font-weight="700">Device directory | 2 OpenLDAP</text>
+<text x="946" y="734.5" font-size="18" font-weight="700">peers</text>
+<text x="946" y="763.0" font-size="16">Active-active temporary account</text>
+<text x="946" y="783.0" font-size="16">directory. Stale-node exclusion,</text>
+<text x="946" y="803.0" font-size="16">independent expiry and reconciliation</text>
+<text x="946" y="823.0" font-size="16">required [D025].</text></a></g>
+<g><title>HA Warpgate gateway group - Private actor SSH 22 / RDP 3389. Regional sessions; authoritative state and signing in DFW.</title><rect x="500" y="1030" width="340" height="160" fill="#e9f6ef" stroke="#39815d" stroke-width="1.5"/>
+<text x="516" y="1062" font-size="18" font-weight="700">HA Warpgate gateway group</text>
+<text x="516" y="1090.5" font-size="16">Private actor SSH 22 / RDP 3389.</text>
+<text x="516" y="1110.5" font-size="16">Regional sessions; authoritative</text>
+<text x="516" y="1130.5" font-size="16">state and signing in DFW.</text></g>
+<g><title>Own-region targets - Linux / Windows VMs, enrolled physical servers and network devices. Scoped target management endpoints.</title><rect x="950" y="1030" width="350" height="160" fill="#e9f6ef" stroke="#39815d" stroke-width="1.5"/>
+<text x="966" y="1062" font-size="18" font-weight="700">Own-region targets</text>
+<text x="966" y="1090.5" font-size="16">Linux / Windows VMs, enrolled</text>
+<text x="966" y="1110.5" font-size="16">physical servers and network</text>
+<text x="966" y="1130.5" font-size="16">devices. Scoped target management</text>
+<text x="966" y="1150.5" font-size="16">endpoints.</text></g>
+<g><title>Private S3 recordings bucket - Direct regional uploads; prefix-scoped roles. Separate API read identity. Latch checks Rackspace review/export permissions per recording. Dedicated recording SSE-KMS key.</title><rect x="1440" y="220" width="400" height="185" fill="#f2edfb" stroke="#8063a9" stroke-width="1.5"/>
+<text x="1456" y="252" font-size="18" font-weight="700">Private S3 recordings bucket</text>
+<text x="1456" y="280.5" font-size="16">Direct regional uploads; prefix-scoped</text>
+<text x="1456" y="300.5" font-size="16">roles. Separate API read identity. Latch</text>
+<text x="1456" y="320.5" font-size="16">checks Rackspace review/export</text>
+<text x="1456" y="340.5" font-size="16">permissions per recording. Dedicated</text>
+<text x="1456" y="360.5" font-size="16">recording SSE-KMS key.</text></g>
+<g><title>Separate private S3 backup bucket - PostgreSQL, OpenBao and LDAP: dedicated prefixes and credentials. One backup SSE-KMS key, separate from recordings. See page 05.</title><rect x="1440" y="510" width="400" height="180" fill="#f2edfb" stroke="#8063a9" stroke-width="1.5"/>
+<text x="1456" y="542" font-size="18" font-weight="700">Separate private S3 backup bucket</text>
+<text x="1456" y="570.5" font-size="16">PostgreSQL, OpenBao and LDAP: dedicated</text>
+<text x="1456" y="590.5" font-size="16">prefixes and credentials. One backup</text>
+<text x="1456" y="610.5" font-size="16">SSE-KMS key, separate from recordings.</text>
+<text x="1456" y="630.5" font-size="16">See page 05.</text></g>
+<g><title>Third key: OpenBao seal KMS key - Kubernetes OIDC -&gt; AWS STS workload roles. Public discovery / JWKS metadata only [D021/D024].</title><a href="../../../decisions/storage-encryption-keys.md"><rect x="1440" y="800" width="400" height="125" fill="#f2edfb" stroke="#8063a9" stroke-width="1.5"/>
+<text x="1456" y="832" font-size="18" font-weight="700">Third key: OpenBao seal KMS key</text>
+<text x="1456" y="860.5" font-size="16">Kubernetes OIDC -&gt; AWS STS workload</text>
+<text x="1456" y="880.5" font-size="16">roles. Public discovery / JWKS metadata</text>
+<text x="1456" y="900.5" font-size="16">only [D021/D024].</text></a></g>
+<g><title>OPEN | AWS operational integration - IAM / refresh, OIDC metadata hosting, key policies and independent recovery access. us-west-2 outage dependency accepted; no initial cross-region recovery [D021/D022/D024].</title><a href="../../../decisions/aws-workload-identity.md"><rect x="1440" y="1000" width="400" height="185" fill="#fff3d6" stroke="#b77c16" stroke-width="1.5" stroke-dasharray="6 3"/>
+<text x="1456" y="1032" font-size="18" font-weight="700">OPEN | AWS operational integration</text>
+<text x="1456" y="1060.5" font-size="16">IAM / refresh, OIDC metadata hosting, key</text>
+<text x="1456" y="1080.5" font-size="16">policies and independent recovery access.</text>
+<text x="1456" y="1100.5" font-size="16">us-west-2 outage dependency accepted; no</text>
+<text x="1456" y="1120.5" font-size="16">initial cross-region recovery</text>
+<text x="1456" y="1140.5" font-size="16">[D021/D022/D024].</text></a></g>
+<g><title>443 - </title><text x="408" y="251" font-size="14" font-weight="700">443</text></g>
+<g><title>SESSION: direct actor -&gt; regional gateway - </title><text x="52" y="1045" font-size="15" font-weight="700">SESSION: direct actor -&gt; regional</text>
+<text x="52" y="1063.75" font-size="15" font-weight="700">gateway</text></g>
+<g><title>CONTROL: DFW coordinates regional gateways; session payload bypasses the API - </title><text x="515" y="952" font-size="14" font-weight="700">CONTROL: DFW coordinates regional gateways; session payload bypasses the API</text></g>
+<g><title>Regional upload HTTPS 443; API-mediated playback via DFW - </title><text x="1440" y="440" font-size="15" font-weight="700">Regional upload HTTPS 443; API-mediated</text>
+<text x="1440" y="458.75" font-size="15" font-weight="700">playback via DFW</text></g>
+<g><title>OPEN IMPLEMENTATION [D010] | active-recording durability - Mandatory SSH/RDP recording; &lt;=5 seconds trailing loss on gateway/node failure. S3 end-of-session upload alone does not establish this bound.</title><a href="../../../decisions/mandatory-recording.md"><rect x="40" y="1290" width="900" height="105" fill="#fff3d6" stroke="#b77c16" stroke-width="1.5" stroke-dasharray="6 3"/>
+<text x="56" y="1321" font-size="17" font-weight="700">OPEN IMPLEMENTATION [D010] | active-recording durability</text>
+<text x="56" y="1348.25" font-size="15">Mandatory SSH/RDP recording; &lt;=5 seconds trailing loss on gateway/node failure. S3 end-of-session upload</text>
+<text x="56" y="1367.0" font-size="15">alone does not establish this bound.</text></a></g>
+<g><title>Required admission behavior [D015] - Deny new sessions / reconnects if required DFW authority, state, signing or recording health is unavailable. Existing-session isolation behavior remains unvalidated.</title><a href="../../../decisions/gateway-state-postgresql.md"><rect x="980" y="1290" width="900" height="105" fill="#fff0ee" stroke="#b55249" stroke-width="1.5"/>
+<text x="996" y="1321" font-size="17" font-weight="700">Required admission behavior [D015]</text>
+<text x="996" y="1348.25" font-size="15">Deny new sessions / reconnects if required DFW authority, state, signing or recording health is</text>
+<text x="996" y="1367.0" font-size="15">unavailable. Existing-session isolation behavior remains unvalidated.</text></a></g>
+<g><title>Production environment | context and trust - </title><text x="40" y="57" font-size="29" font-weight="700">Production environment | context and trust</text></g>
+<g><title>Accepted direction: DFW control plane + regional HA gateways. Single datacenter per region; no stretched cluster or assumed availability zones.
+BLUE: control / authority   |   GREEN: session path   |   PURPLE: storage / recordings   |   AMBER DASHED: open / deferred work   |   RED: required guardrail - </title><text x="40" y="105" font-size="15" font-weight="700">Accepted direction: DFW control plane + regional HA gateways. Single datacenter per region; no stretched cluster or assumed availability zones.</text>
+<text x="40" y="123.75" font-size="15" font-weight="700">BLUE: control / authority   |   GREEN: session path   |   PURPLE: storage / recordings   |   AMBER DASHED: open / deferred work   |   RED: required guardrail</text></g>
+<g><title>01 / 08  |  DESIGN BASELINE - NOT DEPLOYED / VALIDATED  |  2026-12-13  |  Sources: Production README; D006, D010, D014-D016, D020-D026 - </title><text x="40" y="1429" font-size="12" font-weight="700">01 / 08  |  DESIGN BASELINE - NOT DEPLOYED / VALIDATED  |  2026-12-13  |  Sources: Production README; D006, D010, D014-D016, D020-D026</text></g>
+</g>
+</svg>

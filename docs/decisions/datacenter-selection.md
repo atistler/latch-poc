@@ -1,10 +1,16 @@
 # D011: Management datacenter selection and interconnect
 
-Status: **Open**. Three independent datacenters are available in principle;
-locations, network design and measured performance have not been selected or
-validated.
+Status: **Superseded** on 2026-12-07 by
+[D014](centralized-control-plane.md). DFW is now the selected central control-plane
+site. Three-management-site selection and quorum interconnect are no longer part
+of the active baseline. Regional connectivity remains open in
+[D001](network-requirements.md); DFW disaster recovery remains open in
+[D007](management-site-recovery.md).
 
-## Planning assumption
+The sections below preserve the earlier proposal and unvalidated latency
+assumption as history; they are not current deployment requirements.
+
+## Historical planning assumption
 
 On 2026-12-07, the user supplied an assumption of **less than 50 ms latency
 between datacenters**. Interpret this as round-trip time (RTT) between each pair
@@ -16,7 +22,7 @@ end-to-end API latency. Percentile and peak-latency objectives remain open.
 Continue architecture work using this assumption. Actual site selection and
 network measurements remain follow-up work rather than a blocker to planning.
 
-## Options and follow-up work
+## Historical options and follow-up work
 
 - Identify candidate site combinations and verify independent power, network,
   routing and operational failure domains; document shared dependencies.
@@ -34,7 +40,7 @@ network measurements remain follow-up work rather than a blocker to planning.
   assumption. Keep state-loss and mandatory-recording requirements explicit
   rather than silently reducing durability to accommodate the network.
 
-## Outcome
+## Historical outcome
 
 No datacenters or interconnect selected. Use the provisional RTT assumption in
 [production planning](../production/README.md); coordinate the traffic matrix

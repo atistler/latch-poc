@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1460" viewBox="0 0 1920 1460">
+<title>Decision register | open choices and implementation gates</title>
+<desc>Amber marks unresolved choices, deferred scope or open implementation work. BASELINE means accepted intent, not built or proven. Click a card for its source record. This is a design baseline, not a built or validated production environment.</desc>
+<defs>
+<marker id="arrow-control" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#4672a8"/></marker>
+<marker id="arrow-session" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#39815d"/></marker>
+<marker id="arrow-storage" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#8063a9"/></marker>
+<marker id="arrow-open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#b77c16"/></marker>
+<marker id="arrow-guard" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#b55249"/></marker>
+<marker id="arrow-neutral" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#7e8a98"/></marker>
+</defs>
+<rect width="1920" height="1460" fill="white"/>
+<g font-family="Arial, sans-serif" fill="#172b42">
+<g><title>D001  OPEN | Network enforcement / ownership - Exact flows, IPAM, external target restrictions, source identities, platform administration entry and implementation owners.</title><a href="../../../decisions/network-requirements.md"><rect x="40" y="215" width="590" height="119" fill="#fff3d6" stroke="#b77c16" stroke-width="1.5" stroke-dasharray="6 3"/>
+<text x="56" y="245" font-size="16" font-weight="700">D001  OPEN | Network enforcement / ownership</text>
+<text x="56" y="271.0" font-size="14">Exact flows, IPAM, external target restrictions, source identities,</text>
+<text x="56" y="288.5" font-size="14">platform administration entry and implementation owners.</text></a></g>
+<g><title>D002  OPEN | CA scope and customer transfers - Evaluate CAs per customer environment, compromise isolation and ownership-transfer trust / grant lifecycle.</title><a href="../../../decisions/certificate-authority-scope.md"><rect x="40" y="345" width="590" height="119" fill="#fff3d6" stroke="#b77c16" stroke-width="1.5" stroke-dasharray="6 3"/>
+<text x="56" y="375" font-size="16" font-weight="700">D002  OPEN | CA scope and customer transfers</text>
+<text x="56" y="401.0" font-size="14">Evaluate CAs per customer environment, compromise isolation and</text>
+<text x="56" y="418.5" font-size="14">ownership-transfer trust / grant lifecycle.</text></a></g>
+<g><title>D003  OPEN | Production OS account strategy - Choose on-demand actor, shared or native OS identities; roles, concurrency, attribution and cleanup per OS.</title><a href="../../../decisions/os-account-strategy.md"><rect x="40" y="475" width="590" height="119" fill="#fff3d6" stroke="#b77c16" stroke-width="1.5" stroke-dasharray="6 3"/>
+<text x="56" y="505" font-size="16" font-weight="700">D003  OPEN | Production OS account strategy</text>
+<text x="56" y="531.0" font-size="14">Choose on-demand actor, shared or native OS identities; roles,</text>
+<text x="56" y="548.5" font-size="14">concurrency, attribution and cleanup per OS.</text></a></g>
+<g><title>D004  ASSUMPTION / OPEN WORK | Device AAA - Use tac_plus-ng for planning. Validate configuration, compatibility, Security / compliance and operating costs.</title><a href="../../../decisions/device-aaa-platform.md"><rect x="40" y="605" width="590" height="119" fill="#fff3d6" stroke="#b77c16" stroke-width="1.5" stroke-dasharray="6 3"/>
+<text x="56" y="635" font-size="16" font-weight="700">D004  ASSUMPTION / OPEN WORK | Device AAA</text>
+<text x="56" y="661.0" font-size="14">Use tac_plus-ng for planning. Validate configuration, compatibility,</text>
+<text x="56" y="678.5" font-size="14">Security / compliance and operating costs.</text></a></g>
+<g><title>D005  OPEN | CA rotation / crypto agility - Routine / emergency rotation, target trust updates, migration and future cryptographic requirements.</title><a href="../../../decisions/certificate-rotation.md"><rect x="40" y="735" width="590" height="119" fill="#fff3d6" stroke="#b77c16" stroke-width="1.5" stroke-dasharray="6 3"/>
+<text x="56" y="765" font-size="16" font-weight="700">D005  OPEN | CA rotation / crypto agility</text>
+<text x="56" y="791.0" font-size="14">Routine / emergency rotation, target trust updates, migration and future</text>
+<text x="56" y="808.5" font-size="14">cryptographic requirements.</text></a></g>
+<g><title>D006  OPEN | Gateway lockdown / recording access - Least-privilege runtime mapping, API review / export implementation, limits, audit and stream revocation.</title><a href="../../../decisions/warpgate-least-privilege.md"><rect x="40" y="865" width="590" height="119" fill="#fff3d6" stroke="#b77c16" stroke-width="1.5" stroke-dasharray="6 3"/>
+<text x="56" y="895" font-size="16" font-weight="700">D006  OPEN | Gateway lockdown / recording access</text>
+<text x="56" y="921.0" font-size="14">Least-privilege runtime mapping, API review / export implementation,</text>
+<text x="56" y="938.5" font-size="14">limits, audit and stream revocation.</text></a></g>
+<g><title>D007  TARGETS ACCEPTED / RECOVERY OPEN - 24h safe site recovery; PG 5min target loss with archive-lag exception. Site, capacity and independent access TBD.</title><a href="../../../decisions/management-site-recovery.md"><rect x="40" y="995" width="590" height="119" fill="#fff3d6" stroke="#b77c16" stroke-width="1.5" stroke-dasharray="6 3"/>
+<text x="56" y="1025" font-size="16" font-weight="700">D007  TARGETS ACCEPTED / RECOVERY OPEN</text>
+<text x="56" y="1051.0" font-size="14">24h safe site recovery; PG 5min target loss with archive-lag exception.</text>
+<text x="56" y="1068.5" font-size="14">Site, capacity and independent access TBD.</text></a></g>
+<g><title>D008  DEFERRED | Sensitive recording contents - Redaction and original-versus-derived delivery undecided. Recordings / exports carry no sanitization guarantee.</title><a href="../../../decisions/recording-secret-exposure.md"><rect x="40" y="1125" width="590" height="119" fill="#fff3d6" stroke="#b77c16" stroke-width="1.5" stroke-dasharray="6 3"/>
+<text x="56" y="1155" font-size="16" font-weight="700">D008  DEFERRED | Sensitive recording contents</text>
+<text x="56" y="1181.0" font-size="14">Redaction and original-versus-derived delivery undecided. Recordings /</text>
+<text x="56" y="1198.5" font-size="14">exports carry no sanitization guarantee.</text></a></g>
+<g><title>D009  OPEN | Retention policy - Indefinite retention is a preference only. Final scope, archival, costs, access and exceptions need agreement.</title><a href="../../../decisions/session-retention.md"><rect x="40" y="1255" width="590" height="119" fill="#fff3d6" stroke="#b77c16" stroke-width="1.5" stroke-dasharray="6 3"/>
+<text x="56" y="1285" font-size="16" font-weight="700">D009  OPEN | Retention policy</text>
+<text x="56" y="1311.0" font-size="14">Indefinite retention is a preference only. Final scope, archival, costs,</text>
+<text x="56" y="1328.5" font-size="14">access and exceptions need agreement.</text></a></g>
+<g><title>D010  BASELINE / OPEN WORK | Recording - Mandatory; &lt;=5s trailing loss on gateway/node failure. Crash-safe mechanism / enforcement unselected; no unrecorded mode.</title><a href="../../../decisions/mandatory-recording.md"><rect x="665" y="215" width="590" height="119" fill="#fff3d6" stroke="#b77c16" stroke-width="1.5" stroke-dasharray="6 3"/>
+<text x="681" y="245" font-size="16" font-weight="700">D010  BASELINE / OPEN WORK | Recording</text>
+<text x="681" y="271.0" font-size="14">Mandatory; &lt;=5s trailing loss on gateway/node failure. Crash-safe</text>
+<text x="681" y="288.5" font-size="14">mechanism / enforcement unselected; no unrecorded mode.</text></a></g>
+<g><title>D013  BASELINE / OPEN WORK | Revocation - Best-effort close + retries, no deadline. Validate delayed termination, pending cleanup and recovery behavior.</title><a href="../../../decisions/revocation-enforcement.md"><rect x="665" y="345" width="590" height="119" fill="#fff3d6" stroke="#b77c16" stroke-width="1.5" stroke-dasharray="6 3"/>
+<text x="681" y="375" font-size="16" font-weight="700">D013  BASELINE / OPEN WORK | Revocation</text>
+<text x="681" y="401.0" font-size="14">Best-effort close + retries, no deadline. Validate delayed termination,</text>
+<text x="681" y="418.5" font-size="14">pending cleanup and recovery behavior.</text></a></g>
+<g><title>D014  BASELINE / OPEN WORK | Placement - DFW control plane and regional Kubernetes HA gateways. Select failure domains, cluster ownership and recovery design.</title><a href="../../../decisions/centralized-control-plane.md"><rect x="665" y="475" width="590" height="119" fill="#fff3d6" stroke="#b77c16" stroke-width="1.5" stroke-dasharray="6 3"/>
+<text x="681" y="505" font-size="16" font-weight="700">D014  BASELINE / OPEN WORK | Placement</text>
+<text x="681" y="531.0" font-size="14">DFW control plane and regional Kubernetes HA gateways. Select failure</text>
+<text x="681" y="548.5" font-size="14">domains, cluster ownership and recovery design.</text></a></g>
+<g><title>D015  BASELINE / OPEN WORK | Shared HA PG - Primary + 2 standbys; primary + &gt;=1 sync commit. Safe-promotion mechanism, storage and coordination still open.</title><a href="../../../decisions/gateway-state-postgresql.md"><rect x="665" y="605" width="590" height="119" fill="#fff3d6" stroke="#b77c16" stroke-width="1.5" stroke-dasharray="6 3"/>
+<text x="681" y="635" font-size="16" font-weight="700">D015  BASELINE / OPEN WORK | Shared HA PG</text>
+<text x="681" y="661.0" font-size="14">Primary + 2 standbys; primary + &gt;=1 sync commit. Safe-promotion</text>
+<text x="681" y="678.5" font-size="14">mechanism, storage and coordination still open.</text></a></g>
+<g><title>D016  OPEN | Kubernetes networking - CNI, private LB and stable regional HA target-facing egress IPs. No implementation mechanism selected.</title><a href="../../../decisions/kubernetes-networking.md"><rect x="665" y="735" width="590" height="119" fill="#fff3d6" stroke="#b77c16" stroke-width="1.5" stroke-dasharray="6 3"/>
+<text x="681" y="765" font-size="16" font-weight="700">D016  OPEN | Kubernetes networking</text>
+<text x="681" y="791.0" font-size="14">CNI, private LB and stable regional HA target-facing egress IPs. No</text>
+<text x="681" y="808.5" font-size="14">implementation mechanism selected.</text></a></g>
+<g><title>D017  OPEN | Observability - OpenTelemetry tooling, Datadog or both; collector/backend topology and outage behavior undecided.</title><a href="../../../decisions/observability-platform.md"><rect x="665" y="865" width="590" height="119" fill="#fff3d6" stroke="#b77c16" stroke-width="1.5" stroke-dasharray="6 3"/>
+<text x="681" y="895" font-size="16" font-weight="700">D017  OPEN | Observability</text>
+<text x="681" y="921.0" font-size="14">OpenTelemetry tooling, Datadog or both; collector/backend topology and</text>
+<text x="681" y="938.5" font-size="14">outage behavior undecided.</text></a></g>
+<g><title>D018  DEFERRED IMPLEMENTATION | K8s credentials - Cloud Environments direction accepted; credential contract, refresh, bootstrap and connectivity implementation deferred.</title><a href="../../../decisions/kubernetes-cluster-credentials.md"><rect x="665" y="995" width="590" height="119" fill="#fff3d6" stroke="#b77c16" stroke-width="1.5" stroke-dasharray="6 3"/>
+<text x="681" y="1025" font-size="16" font-weight="700">D018  DEFERRED IMPLEMENTATION | K8s credentials</text>
+<text x="681" y="1051.0" font-size="14">Cloud Environments direction accepted; credential contract, refresh,</text>
+<text x="681" y="1068.5" font-size="14">bootstrap and connectivity implementation deferred.</text></a></g>
+<g><title>D019  OPEN | K8s upstream addressing - Choose gateway DNS override vs separate connect-IP. Preserve verified hostname / CA; no production path selected.</title><a href="../../../decisions/kubernetes-upstream-addressing.md"><rect x="665" y="1125" width="590" height="119" fill="#fff3d6" stroke="#b77c16" stroke-width="1.5" stroke-dasharray="6 3"/>
+<text x="681" y="1155" font-size="16" font-weight="700">D019  OPEN | K8s upstream addressing</text>
+<text x="681" y="1181.0" font-size="14">Choose gateway DNS override vs separate connect-IP. Preserve verified</text>
+<text x="681" y="1198.5" font-size="14">hostname / CA; no production path selected.</text></a></g>
+<g><title>D020  BASELINE / OPEN WORK | OpenBao HA - 3 Raft voters / KMS seal / snapshots / 3-of-5 shares. Select custody, storage, key controls and test recovery.</title><a href="../../../decisions/openbao-ha-recovery.md"><rect x="665" y="1255" width="590" height="119" fill="#fff3d6" stroke="#b77c16" stroke-width="1.5" stroke-dasharray="6 3"/>
+<text x="681" y="1285" font-size="16" font-weight="700">D020  BASELINE / OPEN WORK | OpenBao HA</text>
+<text x="681" y="1311.0" font-size="14">3 Raft voters / KMS seal / snapshots / 3-of-5 shares. Select custody,</text>
+<text x="681" y="1328.5" font-size="14">storage, key controls and test recovery.</text></a></g>
+<g><title>D021  BASELINE / OPEN WORK | AWS identity - Kubernetes OIDC -&gt; STS. Public metadata hosting, scoped IAM mapping, refresh and independent recovery auth open.</title><a href="../../../decisions/aws-workload-identity.md"><rect x="1290" y="215" width="590" height="119" fill="#fff3d6" stroke="#b77c16" stroke-width="1.5" stroke-dasharray="6 3"/>
+<text x="1306" y="245" font-size="16" font-weight="700">D021  BASELINE / OPEN WORK | AWS identity</text>
+<text x="1306" y="271.0" font-size="14">Kubernetes OIDC -&gt; STS. Public metadata hosting, scoped IAM mapping,</text>
+<text x="1306" y="288.5" font-size="14">refresh and independent recovery auth open.</text></a></g>
+<g><title>D022  BASELINE / OPEN WORK | AWS account - Dedicated production account / us-west-2, separate labs. Governance and outage / recovery runbooks remain open.</title><a href="../../../decisions/aws-production-account.md"><rect x="1290" y="345" width="590" height="119" fill="#fff3d6" stroke="#b77c16" stroke-width="1.5" stroke-dasharray="6 3"/>
+<text x="1306" y="375" font-size="16" font-weight="700">D022  BASELINE / OPEN WORK | AWS account</text>
+<text x="1306" y="401.0" font-size="14">Dedicated production account / us-west-2, separate labs. Governance and</text>
+<text x="1306" y="418.5" font-size="14">outage / recovery runbooks remain open.</text></a></g>
+<g><title>D023  BASELINE / OPEN WORK | Credential delivery - OpenBao custody, cluster auth, Agent memory files / signing APIs. Rotation, TokenReview and outage integration open.</title><a href="../../../decisions/openbao-credential-delivery.md"><rect x="1290" y="475" width="590" height="119" fill="#fff3d6" stroke="#b77c16" stroke-width="1.5" stroke-dasharray="6 3"/>
+<text x="1306" y="505" font-size="16" font-weight="700">D023  BASELINE / OPEN WORK | Credential delivery</text>
+<text x="1306" y="531.0" font-size="14">OpenBao custody, cluster auth, Agent memory files / signing APIs.</text>
+<text x="1306" y="548.5" font-size="14">Rotation, TokenReview and outage integration open.</text></a></g>
+<g><title>D024  BASELINE / OPEN WORK | Three KMS keys - Separate seal, recording and backup keys. Policies, rotation, lifecycle and independent recovery validation open.</title><a href="../../../decisions/storage-encryption-keys.md"><rect x="1290" y="605" width="590" height="119" fill="#fff3d6" stroke="#b77c16" stroke-width="1.5" stroke-dasharray="6 3"/>
+<text x="1306" y="635" font-size="16" font-weight="700">D024  BASELINE / OPEN WORK | Three KMS keys</text>
+<text x="1306" y="661.0" font-size="14">Separate seal, recording and backup keys. Policies, rotation, lifecycle</text>
+<text x="1306" y="678.5" font-size="14">and independent recovery validation open.</text></a></g>
+<g><title>D025  BASELINE / OPEN WORK | Device AAA HA - 2 TACACS+ / 2 LDAP in DFW. Endpoint, stale-peer / partition safeguards, expiry and reconciliation implementation open.</title><a href="../../../decisions/device-aaa-ha.md"><rect x="1290" y="735" width="590" height="119" fill="#fff3d6" stroke="#b77c16" stroke-width="1.5" stroke-dasharray="6 3"/>
+<text x="1306" y="765" font-size="16" font-weight="700">D025  BASELINE / OPEN WORK | Device AAA HA</text>
+<text x="1306" y="791.0" font-size="14">2 TACACS+ / 2 LDAP in DFW. Endpoint, stale-peer / partition safeguards,</text>
+<text x="1306" y="808.5" font-size="14">expiry and reconciliation implementation open.</text></a></g>
+<g><title>D026  DEFERRED CHOICE | TACACS+ protection - Native TLS vs network encryption undecided. Every inter-site flow still requires peer auth, integrity and encryption.</title><a href="../../../decisions/tacacs-encryption.md"><rect x="1290" y="865" width="590" height="119" fill="#fff3d6" stroke="#b77c16" stroke-width="1.5" stroke-dasharray="6 3"/>
+<text x="1306" y="895" font-size="16" font-weight="700">D026  DEFERRED CHOICE | TACACS+ protection</text>
+<text x="1306" y="921.0" font-size="14">Native TLS vs network encryption undecided. Every inter-site flow still</text>
+<text x="1306" y="938.5" font-size="14">requires peer auth, integrity and encryption.</text></a></g>
+<g><title>D027  BASELINE / OPEN WORK | LDAP recovery - 5min + pre-change backups / 35 days. Tooling, non-atomic restore reconciliation and failure exercises remain open.</title><a href="../../../decisions/ldap-backup-recovery.md"><rect x="1290" y="995" width="590" height="119" fill="#fff3d6" stroke="#b77c16" stroke-width="1.5" stroke-dasharray="6 3"/>
+<text x="1306" y="1025" font-size="16" font-weight="700">D027  BASELINE / OPEN WORK | LDAP recovery</text>
+<text x="1306" y="1051.0" font-size="14">5min + pre-change backups / 35 days. Tooling, non-atomic restore</text>
+<text x="1306" y="1068.5" font-size="14">reconciliation and failure exercises remain open.</text></a></g>
+<g><title>D011 / D012 | SUPERSEDED - Three management sites / cross-site commit are historical. D014/D015 replace that topology; D007 sets current recovery targets.</title><a href="../../../decisions/README.md"><rect x="1290" y="1125" width="590" height="119" fill="#f4f6f8" stroke="#7e8a98" stroke-width="1.5"/>
+<text x="1306" y="1155" font-size="16" font-weight="700">D011 / D012 | SUPERSEDED</text>
+<text x="1306" y="1181.0" font-size="14">Three management sites / cross-site commit are historical. D014/D015</text>
+<text x="1306" y="1198.5" font-size="14">replace that topology; D007 sets current recovery targets.</text></a></g>
+<g><title>Review / implementation handoff - Agree owners and acceptance evidence for open work in the source records. No diagram callout closes a decision or establishes production validation.</title><a href="../../../decisions/README.md"><rect x="1290" y="1255" width="590" height="119" fill="#eaf2ff" stroke="#4672a8" stroke-width="1.5"/>
+<text x="1306" y="1285" font-size="16" font-weight="700">Review / implementation handoff</text>
+<text x="1306" y="1311.0" font-size="14">Agree owners and acceptance evidence for open work in the source</text>
+<text x="1306" y="1328.5" font-size="14">records. No diagram callout closes a decision or establishes production</text>
+<text x="1306" y="1346.0" font-size="14">validation.</text></a></g>
+<g><title>Decision register | open choices and implementation gates - </title><text x="40" y="57" font-size="29" font-weight="700">Decision register | open choices and implementation gates</text></g>
+<g><title>Amber marks unresolved choices, deferred scope or open implementation work. BASELINE means accepted intent, not built or proven. Click a card for its source record.
+BLUE: control / authority   |   GREEN: session path   |   PURPLE: storage / recordings   |   AMBER DASHED: open / deferred work   |   RED: required guardrail - </title><text x="40" y="105" font-size="15" font-weight="700">Amber marks unresolved choices, deferred scope or open implementation work. BASELINE means accepted intent, not built or proven. Click a card for its source record.</text>
+<text x="40" y="123.75" font-size="15" font-weight="700">BLUE: control / authority   |   GREEN: session path   |   PURPLE: storage / recordings   |   AMBER DASHED: open / deferred work   |   RED: required guardrail</text></g>
+<g><title>06 / 08  |  DESIGN BASELINE - NOT DEPLOYED / VALIDATED  |  2026-12-13  |  Sources: Decision register and individual records, snapshot 2026-12-13; superseded D011/D012 retained for traceability - </title><text x="40" y="1429" font-size="12" font-weight="700">06 / 08  |  DESIGN BASELINE - NOT DEPLOYED / VALIDATED  |  2026-12-13  |  Sources: Decision register and individual records, snapshot 2026-12-13; superseded D011/D012 retained for traceability</text></g>
+</g>
+</svg>

@@ -23,6 +23,13 @@ this purpose. Document enforcement delays and unresolved cleanup explicitly.
   retry outstanding termination and cleanup. Recovery must not reactivate a
   revoked grant or silently discard pending work.
 
+This decision concerns active-session revocation enforcement.
+[D015](gateway-state-postgresql.md) subsequently selects stopping new admissions
+and reconnects when required authoritative DFW services are unavailable; no
+cached-admission fallback is selected. This does not impose a termination deadline
+on existing sessions, extend a grant, remove expiry enforcement or relax the
+mandatory-recording requirement in [D010](mandatory-recording.md).
+
 ## Rationale and alternatives considered
 
 A guaranteed deadline was considered, including a local authorization-lease
@@ -38,8 +45,12 @@ from target-side logoff, process termination and account deletion.
 
 ## Durability and security implications
 
-Revocations must be durably recorded before a durable-success acknowledgement.
-Persistence confirms neither session termination nor completed cleanup.
+Revocations must be durably recorded in the authoritative DFW store before a
+durable-success acknowledgement. The former cross-site zero-loss contract in
+[D012](control-plane-state-durability.md) is superseded by the centralized DFW
+baseline in [D014](centralized-control-plane.md). DFW site-disaster RPO remains
+open in [D007](management-site-recovery.md). None of these durability choices
+confirms completed enforcement.
 
 Under this policy, an actor may retain an existing session while
 revocation cannot be enforced. Durable state alone cannot prove that access has

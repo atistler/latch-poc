@@ -82,10 +82,10 @@
 <text x="42" y="475" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="400" fill="#455b78" text-anchor="start">
 <tspan x="42" dy="0">Trusted provisioning</tspan>
 <tspan x="42" dy="27"></tspan>
-<tspan x="42" dy="27">API vendor data: public only.</tspan>
-<tspan x="42" dy="27">CLI user data may deliver</tspan>
-<tspan x="42" dy="27">RDP PFX + passphrase.</tspan>
-<tspan x="42" dy="27">Protect that config drive.</tspan>
+<tspan x="42" dy="27">API / CLI: public config only.</tspan>
+<tspan x="42" dy="27">RDP is preconfigured.</tspan>
+<tspan x="42" dy="27">No PFX / private keys.</tspan>
+<tspan x="42" dy="27">Protect artifact integrity.</tspan>
 </text>
 <rect x="350" y="434" width="365" height="207" rx="12" fill="white" stroke="#8039d9" stroke-width="1.4" filter="url(#shadow)"/>
 <rect x="365" y="450" width="34" height="34" rx="7" fill="#102b63" stroke="#102b63" stroke-width="1.4"/>
@@ -111,8 +111,8 @@
 <tspan x="848" dy="0">Linux: API → vendor_data2 envelope.</tspan>
 <tspan x="848" dy="24">Windows: CLI → config-drive user_data.</tspan>
 <tspan x="848" dy="24">Nova VMs or Nova-backed Ironic nodes.</tspan>
-<tspan x="848" dy="24">No SSH CA private key / RDP password.</tspan>
-<tspan x="848" dy="24">Optional RDP PFX makes artifact secret.</tspan>
+<tspan x="848" dy="24">No private keys / account passwords.</tspan>
+<tspan x="848" dy="24">RDP readiness checked read-only.</tspan>
 <tspan x="848" dy="24">Delivery is not verified readiness.</tspan>
 </text>
 <rect x="1375" y="434" width="375" height="207" rx="12" fill="white" stroke="#8039d9" stroke-width="1.4" filter="url(#shadow)"/>

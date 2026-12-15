@@ -320,9 +320,9 @@ terminal traffic. The user's grant ID links the gateway identity, temporary
 LDAP identity and recording; these identities need not have the same username.
 
 The core OpenBao signs server certificates; **LDAP OpenBao is a separate service**
-for device accounts. tac_plus-ng is the lab substitute for the intended Cisco
-ISE integration, not a deployed ISE component. The proposed production choice
-and the Tacquito alternative still require integration work; see the
+for device accounts. tac_plus-ng is the lab TACACS+ implementation and the
+working production choice. Production configuration, integration and validation
+remain outstanding; see the
 [device guide](../network-device-lab.md#production-aaa-direction).
 
 ## Grant lifecycle
@@ -400,12 +400,12 @@ and elevated `UserDataPlugin` execute config-drive `user_data` directly, includi
 on Nova-backed Ironic nodes without HTTP metadata. No guest fetch bridge, custom
 plugin or image configuration change is required. Standalone Ironic is outside
 this runbook. The rendered wrapper invokes the
-same SSH/RDP bootstrap as console provisioning: temporary standard SSH actor leases,
-restricted management helper, minute SYSTEM sweep, NLA/TLS RDP, certificate
-binding and scoped firewall. No account password is preseeded. Optional trusted
-CLI PFX/passphrase/CA delivery embeds TLS private material in protected config-drive
-user data; alternatively preinstall the matching RDP certificate. API vendor data
-remains public configuration without private keys/passwords.
+same bootstrap as console provisioning: CA-only SSH, temporary standard SSH
+actor leases, restricted management helper, minute SYSTEM sweep and scoped SSH
+firewall policy. RDP must already be enabled and correctly configured, including
+its NLA/TLS listener, bound certificate/private key and firewall policy. Bootstrap
+validates local RDP readiness read-only. No account password is preseeded, and
+both CLI user data and API vendor data contain public configuration only.
 See the complete [Linux/Windows vendor-data contract](../../guides/vendor-data.md),
 including the server-create command and first-boot verification. Check a fresh
 `C:\ProgramData\Latch\bootstrap.json` and `-ValidateOnly`: Cloudbase-Init can
@@ -453,7 +453,7 @@ why an access API's `/health/live` does not prove dependency readiness.
 | Linux, Windows and device grants, including incomplete cleanup | Linux/Windows databases in the OS API volume; separate device API volume |
 | Linux account ownership, leases and retained homes | Root-only target ledger and protected retained files |
 | Windows temporary RDP accounts/passwords | Protected target lease state and gateway/API grant state; no fixed upstream password files |
-| Windows TLS PFX delivery artifacts | Protected operator input/output and config-drive user data when optional CLI delivery is used |
+| Windows RDP certificate/private key and listener configuration | Externally managed target certificate store and RDP configuration; never delivered by Latch config drive |
 | SSH CA and LDAP OpenBao state | Separate OpenBao volumes |
 | Device accounts and router state | LDAP and freeRouter volumes |
 | OpenStack databases, images and tenant disks | Lima VM disk |
